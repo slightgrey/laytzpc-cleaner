@@ -1,6 +1,5 @@
 // Package safety checks and performs every deletion. No other package may
-// delete, replace or recycle files. See section 5 of PRD.md for the rules it
-// follows.
+// delete, replace or recycle files. It follows docs/safety-rules.md.
 package safety
 
 import (

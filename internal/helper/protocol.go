@@ -1,5 +1,5 @@
 // Package helper is the small program that runs as admin, and the app's side of
-// the connection to it. See docs/phase-2b-helper-design.md.
+// the connection to it. See "Admin rights" in docs/safety-rules.md.
 //
 // No message from the app can name something to delete. The only paths it can
 // send are the exclude list, which can only reduce what is deleted.

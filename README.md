@@ -2,6 +2,8 @@
 
 A free Windows app that shows what uses your disk space and safely removes what you don't need. You see what will go before anything is deleted, and nothing happens until you confirm.
 
+![The list of big files on drive C, with two files selected to move to the Recycle Bin](docs/screenshots/big-files.png)
+
 ## What it does
 
 - **Finds big files and folders** on each drive. Big files you pick go to the Recycle Bin, so you can restore them.
@@ -10,6 +12,18 @@ A free Windows app that shows what uses your disk space and safely removes what 
 - **Keeps a history** of every cleanup for 30 days, including what was skipped and why.
 
 It never touches your browser passwords, cookies or history, installed programs, or anything on your exclude list. It has no ads, account or paid version, and it never runs in the background.
+
+## Screenshots
+
+| Clean up | Developer |
+|---|---|
+| ![Clean up: temporary files, caches and crash reports with their sizes](docs/screenshots/clean-up.png) | ![Developer: node_modules folders of old projects with their sizes](docs/screenshots/developer.png) |
+
+It follows the light or dark setting of Windows:
+
+![The home screen in dark mode](docs/screenshots/home-dark.png)
+
+The files in these pictures are made up.
 
 ## Install
 
@@ -67,7 +81,7 @@ wails3 task build      # the app and its admin helper, in bin
 wails3 task package    # unsigned installer and portable zip, in bin/unsigned (needs NSIS)
 ```
 
-The safety rules are in [section 5 of PRD.md](PRD.md). All code that deletes files is in `internal/safety`, and a test fails if it appears anywhere else. To make a release, see [docs/releasing.md](docs/releasing.md).
+The [safety rules](docs/safety-rules.md) come before every feature. All code that deletes files is in `internal/safety`, and a test fails if it appears anywhere else. To make a release, see [docs/releasing.md](docs/releasing.md).
 
 ## License
 

@@ -1,4 +1,4 @@
-// Package archtest checks the source code for things the PRD forbids: deletion
+// Package archtest checks the source code for things that aren't allowed: deletion
 // code in the wrong place, and engine code that depends on the UI. It catches
 // known ways to delete, replace or run things. It is a safety net, not proof.
 package archtest
