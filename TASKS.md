@@ -26,7 +26,7 @@ Based on [PRD.md](PRD.md). If the two disagree, the PRD wins. `§` numbers refer
   - Check: `git status` is clean, and the commit has no AI attribution.
 - [x] **0.2 Check the Wails docs.** Confirm the latest stable release, its required Go and Node versions, and how to install its CLI.
   - Check: the exact version to use is written in the Phase 1 plan.
-- [ ] **0.3 Write the Phase 1 plan.** Keep it short and list any open questions.
+- [x] **0.3 Write the Phase 1 plan.** Keep it short and list any open questions.
   - Check: the plan is approved before any code is written.
 
 ---
