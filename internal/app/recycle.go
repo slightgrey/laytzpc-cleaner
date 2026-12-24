@@ -15,15 +15,23 @@ type RecycleService struct {
 	core  *Core
 	scans *ScanService
 
-	number  int // both are only used while core.busy is held
-	pending []pending
+	// These are only used while core.busy is held.
+	number   int
+	category string // for the log
+	pending  []pending
+	scan     int // the scan that the files are from, or 0
 }
 
 type pending struct {
-	scan int
-	id   int32
+	id   int32 // in the scan
 	item safety.Item
 }
+
+// Categories in the log for files that the user picked.
+const (
+	logBigFiles = "big-files"
+	logBackups  = "old-backups"
+)
 
 // NewRecycleService creates the service.
 func NewRecycleService(core *Core, scans *ScanService) *RecycleService {
@@ -67,10 +75,7 @@ func (s *RecycleService) Prepare(scan int, ids []int32) (*RecyclePlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	roots := safety.NewExcludes(s.core.synced())
-	s.number++
-	s.pending = nil
-	plan := &RecyclePlan{Number: s.number, Files: []RecycleFile{}}
+	plan := s.plan(logBigFiles, scan)
 	seen := map[int32]bool{}
 	for _, id := range ids {
 		f, ok := result.ByID(id)
@@ -80,18 +85,36 @@ func (s *RecycleService) Prepare(scan int, ids []int32) (*RecyclePlan, error) {
 		seen[id] = true
 		path := filepath.Join(f.Folder, f.Name)
 		item, reason := look(d, f, path)
-		row := RecycleFile{Path: path, Size: f.SizeOnDisk, Blocked: reason, Synced: f.Cloud || roots.Covers(path)}
-		if reason == "" {
-			s.pending = append(s.pending, pending{scan, id, item})
-			plan.Count++
-			plan.Size += item.SizeOnDisk
-			if row.Synced {
-				plan.Synced++
-			}
-		}
-		plan.Files = append(plan.Files, row)
+		plan.add(id, item, RecycleFile{Path: path, Size: f.SizeOnDisk, Blocked: reason, Synced: f.Cloud})
 	}
-	return plan, nil
+	return plan.RecyclePlan, nil
+}
+
+// planner collects the files of one plan.
+type planner struct {
+	*RecyclePlan
+	service *RecycleService
+	roots   *safety.Excludes
+}
+
+// plan starts a new plan, which replaces the last one.
+func (s *RecycleService) plan(category string, scan int) planner {
+	s.number++
+	s.pending, s.category, s.scan = nil, category, scan
+	return planner{&RecyclePlan{Number: s.number, Files: []RecycleFile{}}, s, safety.NewExcludes(s.core.synced())}
+}
+
+func (p planner) add(id int32, item safety.Item, row RecycleFile) {
+	row.Synced = row.Synced || p.roots.Covers(row.Path)
+	if row.Blocked == "" {
+		p.service.pending = append(p.service.pending, pending{id, item})
+		p.Count++
+		p.Size += item.SizeOnDisk
+		if row.Synced {
+			p.Synced++
+		}
+	}
+	p.Files = append(p.Files, row)
 }
 
 // look checks that a picked file is still the one that the scan showed.
@@ -134,11 +157,11 @@ func (s *RecycleService) Move(number int) (*RecycleResults, error) {
 	out := &RecycleResults{Skipped: []PathRow{}}
 	for _, f := range files {
 		done := d.Recycle(f.item, s.core.recycler)
-		line := logger.Entry{Category: "big-files", Path: f.item.Path, Size: f.item.SizeOnDisk, Result: logger.Recycled, Reason: done.Reason}
+		line := logger.Entry{Category: s.category, Path: f.item.Path, Size: f.item.SizeOnDisk, Result: logger.Recycled, Reason: done.Reason}
 		if done.Done {
 			out.Moved++
 			out.Size += f.item.SizeOnDisk
-			s.scans.forget(f.scan, f.id)
+			s.scans.forget(s.scan, f.id)
 		} else {
 			line.Result = logger.Skipped
 			out.Skipped = append(out.Skipped, PathRow{Path: f.item.Path, Size: f.item.SizeOnDisk, Reason: done.Reason})
@@ -151,8 +174,8 @@ func (s *RecycleService) Move(number int) (*RecycleResults, error) {
 	if err := log.Close(false); err != nil && out.Problem == "" {
 		out.Problem = "The end of this action couldn't be written to the log."
 	}
-	if r, err := s.scans.resultOf(files[0].scan); err == nil {
-		out.Summary = summarize(files[0].scan, r)
+	if r, err := s.scans.resultOf(s.scan); err == nil {
+		out.Summary = summarize(s.scan, r)
 	}
 	return out, nil
 }

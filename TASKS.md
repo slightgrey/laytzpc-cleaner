@@ -179,30 +179,31 @@ Build and test the safety layer before anything that uses it.
 Everything is "Review first" and off by default.
 
 ### node_modules
-- [ ] **3.1 Let the user pick project folders** and save them in settings.
+- [x] **3.1 Let the user pick project folders** and save them in settings.
   - Check: drive roots, AppData, Program Files and editor folders are refused.
-- [ ] **3.2 Find `node_modules` folders** inside picked folders, with project name, size, last activity and a warning when there is no lockfile.
+- [x] **3.2 Find `node_modules` folders** inside picked folders, with project name, size, last activity and a warning when there is no lockfile.
   - Check: never offered without a sibling `package.json`, or when it belongs to an editor extension or installed app. *(rule 1)*
-- [ ] **3.3 Delete `node_modules` permanently** through the normal preview and confirmation.
+- [x] **3.3 Delete `node_modules` permanently** through the normal preview and confirmation.
   - Check: links from pnpm and npm workspaces are removed while their targets survive. *(rule 5)* If files are skipped, the folder is reported as partly removed.
 
 ### External tools
-- [ ] **3.4 Build the fixed command list** in `/internal/safety`. First confirm each command in the tool's current docs. Run tools by full path and show the exact command first. *(rule 3)*
+- [x] **3.4 Build the fixed command list** in `/internal/safety`. First confirm each command in the tool's current docs. Run tools by full path and show the exact command first. *(rule 3)*
   - Check: any command not on the list is refused. Tests use fake tools.
-- [ ] **3.5 npm and Composer caches,** with estimated sizes.
+- [x] **3.5 npm and Composer caches,** with estimated sizes.
   - Check: a missing tool shows as unavailable, and a failed command shows a clear error.
-- [ ] **3.6 Docker usage, build cache and untagged images.** Explain that Windows free space may not change.
+- [x] **3.6 Docker usage, build cache and untagged images.** Explain that Windows free space may not change.
   - Check: works when Docker is missing or not running. Containers, volumes and `system prune` can never be used.
 
 ### Backups and UI
-- [ ] **3.7 Old backups list:** large `.zip`, `.sql`, `.gz`, `.wpress` and `.bak` files. Nothing is preselected, and files can only be recycled.
-- [ ] **3.8 Protect Laragon.**
+- [x] **3.7 Old backups list:** large `.zip`, `.sql`, `.gz`, `.wpress` and `.bak` files. Nothing is preselected, and files can only be recycled.
+- [x] **3.8 Protect Laragon.**
   - Check: in a sample Laragon folder, `www` source files and database data are never offered. Only `node_modules` and listed backups are.
-- [ ] **3.9 Developer screen** for all of the above.
+- [x] **3.9 Developer screen** for all of the above.
 
 ### Phase 3 gate
-- [ ] **3.10 Test with sample npm, pnpm, workspace and Laragon projects** in temporary folders.
+- [x] **3.10 Test with sample npm, pnpm, workspace and Laragon projects** in temporary folders.
 - [ ] **3.11 Go through every Phase 3 "Done when" item,** show the results and **stop for approval**.
+  - Status: results are in `docs/phase-3-results.md`. Tick this after your review.
 
 ---
 

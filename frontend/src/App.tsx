@@ -4,15 +4,17 @@ import { icons } from "./components/icons";
 import { Button, Notice } from "./components/ui";
 import { errorText, formatCount, formatDuration, formatSize } from "./lib/format";
 import { useCleanup } from "./lib/useCleanup";
+import { useDeveloper } from "./lib/useDeveloper";
 import { BigFiles, defaultQuery } from "./screens/BigFiles";
 import { CleanUp } from "./screens/CleanUp";
+import { Developer } from "./screens/Developer";
 import { Folders } from "./screens/Folders";
 import { Home } from "./screens/Home";
 import { Scanning } from "./screens/Scanning";
 import { Settings } from "./screens/Settings";
 import { Skipped } from "./screens/Skipped";
 
-type Screen = "home" | "files" | "folders" | "skipped" | "cleanup" | "settings";
+type Screen = "home" | "files" | "folders" | "skipped" | "cleanup" | "developer" | "settings";
 
 export default function App() {
   const [info, setInfo] = useState<Info | null>(null);
@@ -25,6 +27,7 @@ export default function App() {
   const [query, setQuery] = useState(defaultQuery);
   const [revision, setRevision] = useState(0); // goes up when files leave the results
   const cleanup = useCleanup();
+  const developer = useDeveloper();
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -72,6 +75,7 @@ export default function App() {
         <NavItem icon={icons.files} on={screen === "files"} disabled={!summary} onClick={() => go("files")}>Big files</NavItem>
         <NavItem icon={icons.folders} on={screen === "folders"} disabled={!summary} onClick={() => go("folders")}>Folders</NavItem>
         <NavItem icon={icons.clean} on={screen === "cleanup"} onClick={() => go("cleanup")}>Clean up</NavItem>
+        <NavItem icon={icons.developer} on={screen === "developer"} onClick={() => go("developer")}>Developer</NavItem>
         <NavItem icon={icons.settings} on={screen === "settings"} onClick={() => go("settings")}>Settings</NavItem>
         {summary && (
           <section aria-label="Last scan" className="mt-auto flex flex-col gap-0.5 px-3 pb-2 text-xs text-quiet">
@@ -110,6 +114,8 @@ export default function App() {
             <Skipped summary={summary} />
           ) : screen === "cleanup" ? (
             <CleanUp cleanup={cleanup} />
+          ) : screen === "developer" ? (
+            <Developer developer={developer} />
           ) : screen === "settings" ? (
             <Settings />
           ) : (

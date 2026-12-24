@@ -56,6 +56,7 @@ func testCore(t *testing.T, h *fakeHost) *core {
 	t.Setenv("LOCALAPPDATA", local)
 	t.Setenv("TEMP", testutil.Folder(t, local, "Temp"))
 	bin := &pretendBin{folder: testutil.Folder(t, home, "Bin")}
+	t.Setenv("PATH", testutil.Folder(t, home, "Tools")) // no real tool can be found
 	prompts, decline := 0, false
 	start := func() (*helper.Client, error) {
 		if prompts++; decline {
@@ -71,7 +72,11 @@ func testCore(t *testing.T, h *fakeHost) *core {
 		t.Cleanup(client.Close)
 		return client, nil
 	}
-	parts := Parts{DataFolder: filepath.Join(local, "LaytzPC Cleaner"), Recycler: bin, Bin: bin, Helper: start}
+	parts := Parts{DataFolder: filepath.Join(local, "LaytzPC Cleaner"), Recycler: bin, Bin: bin, Helper: start, Locate: func(data string) (safety.Locations, error) {
+		l, err := safety.ThisPC(data)
+		l.AppDataRoots, l.UserProfiles = nil, "" // test folders are inside AppData
+		return l, err
+	}}
 	return &core{NewCore(h, parts), home, bin, &prompts, &decline}
 }
 

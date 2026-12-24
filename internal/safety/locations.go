@@ -46,6 +46,7 @@ func ThisPC(dataFolder string) (Locations, error) {
 		windows.FOLDERID_LocalAppDataLow, windows.FOLDERID_RoamingAppData, windows.FOLDERID_OneDrive, windows.FOLDERID_Public,
 		windows.FOLDERID_PublicDesktop)
 	l.FolderOnly = append(l.FolderOnly, filepath.Dir(local))
+	l.AppDataRoots = append(folders(windows.FOLDERID_LocalAppData, windows.FOLDERID_LocalAppDataLow, windows.FOLDERID_RoamingAppData), filepath.Dir(local))
 	l.FolderOnly = append(l.FolderOnly, winapi.SyncRoots()...)
 	l.AppData = dataFolder
 	if exe, err := os.Executable(); err == nil {

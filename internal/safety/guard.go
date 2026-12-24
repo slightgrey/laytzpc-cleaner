@@ -16,6 +16,7 @@ type Locations struct {
 	FolderOnly    []string // never delete these, but items inside may be allowed
 	UserProfiles  string   // the folder that holds every user's profile
 	AppData       string   // this app's own files
+	AppDataRoots  []string // where all apps keep their files; no projects are looked for here
 	AppExecutable string
 	ChromiumData  []string // "User Data" folders of Chrome and Edge
 	FirefoxCaches []string // Firefox "Profiles" folders that hold caches
@@ -60,6 +61,7 @@ type Guard struct {
 	everything map[string][][]string // reason to folders
 	folderOnly map[string][][]string
 	profiles   []string
+	appData    [][]string
 	approved   []approved
 	temp       string
 
@@ -81,6 +83,11 @@ func NewGuard(l Locations) *Guard {
 			if real, err := Resolve(p); err == nil && !Same(real, p) {
 				m[reason] = append(m[reason], segments(real))
 			}
+		}
+	}
+	for _, root := range l.AppDataRoots {
+		if isLocal(root) {
+			g.appData = append(g.appData, segments(root))
 		}
 	}
 	add(g.everything, reasonWindows, l.Windows)

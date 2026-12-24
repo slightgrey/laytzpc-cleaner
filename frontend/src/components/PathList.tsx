@@ -29,7 +29,7 @@ export function PathList({ id, label, load }: { id: string; label: string; load:
           return (
             <li key={v.key} aria-setsize={count} aria-posinset={v.index + 1} className="absolute inset-x-0 top-0 flex flex-col justify-center border-b border-line/60 px-3" style={{ height, transform: `translateY(${v.start}px)` }}>
               <span className="flex items-baseline justify-between gap-4">
-                <span className="truncate" title={row?.path}>{row?.path ?? "Loading…"}</span>
+                {row ? <Path path={row.path} /> : <span className="text-quiet">Loading…</span>}
                 {row && !row.reason && <span className="shrink-0 text-xs tabular-nums text-quiet">{formatSize(row.size)}</span>}
               </span>
               {row?.reason && <span className="truncate text-xs text-quiet" title={row.reason}>{row.reason}</span>}
@@ -38,5 +38,16 @@ export function PathList({ id, label, load }: { id: string; label: string; load:
         })}
       </ul>
     </div>
+  );
+}
+
+/** Shortens the folder before the name, because the name says the most. */
+function Path({ path }: { path: string }) {
+  const cut = path.replace(/\\$/, "").lastIndexOf("\\") + 1;
+  return (
+    <span className="flex min-w-0" title={path}>
+      <span className="truncate">{path.slice(0, cut)}</span>
+      <span className="max-w-[70%] shrink-0 truncate">{path.slice(cut)}</span>
+    </span>
   );
 }

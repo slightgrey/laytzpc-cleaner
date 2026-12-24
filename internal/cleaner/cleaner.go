@@ -1,6 +1,7 @@
 package cleaner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -64,6 +65,7 @@ type scope struct {
 // Found is what a scan found for one category.
 type Found struct {
 	Category Category
+	Log      string // the category's name in the log, if it isn't its ID
 	Files    int64
 	Size     int64
 	Notes    []string // things the user should know, such as a running browser
@@ -189,7 +191,7 @@ func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, pro
 				continue
 			}
 			f.scopes = append(f.scopes, scope{safety.Scope{Base: base, Match: loc.Match}, &rule})
-			w := walker{ctx: ctx, found: f, deleter: d, scope: len(f.scopes) - 1, loc: loc, now: now,
+			w := walker{ctx: ctx, found: f, deleter: d, scope: len(f.scopes) - 1, mayContain: loc.MayContain, now: now,
 				progress: progress, buf: make([]byte, winapi.DirBufferSize), seen: map[[16]byte]bool{}}
 			w.walk(base, "")
 		}
@@ -253,15 +255,15 @@ func (e *Engine) runningNote(rule *rules.Rule) string {
 }
 
 type walker struct {
-	ctx      context.Context
-	found    *Found
-	deleter  *safety.Deleter
-	loc      rules.Location
-	scope    int
-	now      time.Time
-	progress *Progress
-	buf      []byte
-	seen     map[[16]byte]bool
+	ctx        context.Context
+	found      *Found
+	deleter    *safety.Deleter
+	mayContain func(relative string) bool
+	scope      int
+	now        time.Time
+	progress   *Progress
+	buf        []byte
+	seen       map[[16]byte]bool
 }
 
 // walk lists a folder and returns whether everything in it was included, which
@@ -278,7 +280,7 @@ func (w *walker) walk(folder, relative string) bool {
 		item := safety.NewItem(folder, e)
 		name := join(relative, e.Name)
 		if e.IsDir() && !e.IsLink() {
-			if w.loc.MayContain(name) {
+			if w.mayContain(name) {
 				folders = append(folders, item)
 				old = append(old, scope.rule.OldEnough(e, w.now))
 			} else {
@@ -286,7 +288,7 @@ func (w *walker) walk(folder, relative string) bool {
 			}
 			return true
 		}
-		if e.IsLink() || e.IsOnlineOnly() || e.Attributes&windows.FILE_ATTRIBUTE_READONLY != 0 ||
+		if (e.IsLink() && !scope.Links()) || e.IsOnlineOnly() || (!e.IsDir() && e.Attributes&windows.FILE_ATTRIBUTE_READONLY != 0) ||
 			!scope.rule.OldEnough(e, w.now) || w.deleter.Allowed(item, scope.Scope) != "" {
 			all = false
 			return true
@@ -484,7 +486,7 @@ func (r *run) all(reason string) error {
 			out = r.deleter.Delete(entry.item, r.found.scopes[entry.scope].Scope)
 		}
 		count := int64(1)
-		if entry.item.Folder {
+		if entry.item.Folder && !entry.item.Link {
 			count = 0
 		}
 		if err := r.record(entry.item.Path, entry.item.SizeOnDisk, count, logger.Deleted, out); err != nil {
@@ -495,7 +497,7 @@ func (r *run) all(reason string) error {
 }
 
 func (r *run) record(path string, size, count int64, done logger.Result, out safety.Outcome) error {
-	line := logger.Entry{Category: r.found.Category.ID, Path: path, Size: size, Result: done, Reason: out.Reason}
+	line := logger.Entry{Category: cmp.Or(r.found.Log, r.found.Category.ID), Path: path, Size: size, Result: done, Reason: out.Reason}
 	r.progress.Items.Add(count)
 	if out.Done {
 		r.report.Removed += count

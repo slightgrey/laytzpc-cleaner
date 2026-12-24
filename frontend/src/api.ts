@@ -1,10 +1,10 @@
 // The only file that calls Go. It also turns Go's empty (null) lists into [].
 import { Events } from "@wailsio/runtime";
-import { CleanService, RecycleService, ScanService, SettingsService } from "../bindings/laytzpc-cleaner/internal/app";
+import { CleanService, DeveloperService, RecycleService, ScanService, SettingsService } from "../bindings/laytzpc-cleaner/internal/app";
 import type * as models from "../bindings/laytzpc-cleaner/internal/app/models";
 import type { Page } from "./lib/pages";
 
-export type { Category, CleanProgress, Drive, FileQuery, FileRow, FolderRow, Info, Item, PathRow, RecycleFile, ScanProgress, ScanSummary, SkippedFolder } from "../bindings/laytzpc-cleaner/internal/app/models";
+export type { BackupRow, Category, CleanProgress, Drive, FileQuery, FileRow, FolderRow, Info, Item, ModuleRow, PathRow, ProjectFolder, RecycleFile, ScanProgress, ScanSummary, SkippedFolder, Tool, ToolResult } from "../bindings/laytzpc-cleaner/internal/app/models";
 
 type Lists<T, K extends keyof T> = Omit<T, K> & { [P in K]: NonNullable<T[P]> };
 export type Found = Lists<models.Found, "notes" | "bins">;
@@ -12,6 +12,8 @@ export type Preview = { number: number; found: Found[] };
 export type CleanResults = Lists<models.Results, "reports">;
 export type RecyclePlan = Lists<models.RecyclePlan, "files">;
 export type RecycleResults = Lists<models.RecycleResults, "skipped">;
+export type Finds = Lists<models.Finds, "modules" | "backups">;
+export type ToolList = Lists<models.ToolList, "tools" | "docker">;
 export type Preferences = Lists<models.Preferences, "excludes">;
 
 function result<T>(value: T | null): T {
@@ -22,6 +24,11 @@ function result<T>(value: T | null): T {
 function preview(value: models.Preview | null): Preview {
   const p = result(value);
   return { number: p.number, found: (p.found ?? []).map((f) => ({ ...f, notes: f.notes ?? [], bins: f.bins ?? [] })) };
+}
+
+function recyclePlan(value: models.RecyclePlan | null): RecyclePlan {
+  const p = result(value);
+  return { ...p, files: p.files ?? [] };
 }
 
 const preferences = (p: models.Preferences): Preferences => ({ ...p, excludes: p.excludes ?? [] });
@@ -62,14 +69,25 @@ export const api = {
   cleanSkipped: async (preview: number, category: string, offset: number, limit: number) =>
     page(await CleanService.Skipped(preview, category, offset, limit)),
   cancelClean: () => CleanService.Cancel(),
-  prepareRecycle: async (scan: number, ids: number[]): Promise<RecyclePlan> => {
-    const p = result(await RecycleService.Prepare(scan, ids));
-    return { ...p, files: p.files ?? [] };
-  },
+  prepareRecycle: async (scan: number, ids: number[]) => recyclePlan(await RecycleService.Prepare(scan, ids)),
   recycle: async (plan: number): Promise<RecycleResults> => {
     const r = result(await RecycleService.Move(plan));
     return { ...r, skipped: r.skipped ?? [] };
   },
+  projectFolders: async () => (await DeveloperService.Folders()) ?? [],
+  pickProjectFolder: async () => (await DeveloperService.Pick()) ?? [],
+  unpickProjectFolder: async (path: string) => (await DeveloperService.Unpick(path)) ?? [],
+  findProjects: async (): Promise<Finds> => {
+    const f = result(await DeveloperService.Find());
+    return { ...f, modules: f.modules ?? [], backups: f.backups ?? [] };
+  },
+  previewModules: async (finds: number, ids: number[]) => preview(await DeveloperService.PreviewModules(finds, ids)),
+  prepareBackups: async (finds: number, ids: number[]) => recyclePlan(await DeveloperService.PrepareBackups(finds, ids)),
+  tools: async (): Promise<ToolList> => {
+    const t = result(await DeveloperService.Tools());
+    return { tools: t.tools ?? [], docker: t.docker ?? [] };
+  },
+  runTool: async (id: string) => result(await DeveloperService.RunTool(id)),
   preferences: async () => preferences(await SettingsService.Load()),
   exclude: async (folder: boolean) => preferences(await SettingsService.Exclude(folder)),
   include: async (path: string) => preferences(await SettingsService.Include(path)),

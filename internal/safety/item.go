@@ -15,12 +15,13 @@ type Item struct {
 	Modified   int64
 	FileID     [16]byte
 	Folder     bool
+	Link       bool // a link itself, never what it points to
 }
 
 // NewItem records an entry found in a folder. The folder path must be real.
 func NewItem(folder string, e *winapi.DirEntry) Item {
 	return Item{Path: strings.TrimSuffix(folder, `\`) + `\` + e.Name, Size: e.Size, SizeOnDisk: e.SizeOnDisk,
-		Modified: e.Modified, FileID: e.FileID, Folder: e.IsDir()}
+		Modified: e.Modified, FileID: e.FileID, Folder: e.IsDir(), Link: e.IsLink()}
 }
 
 // Scope is one place that a built-in rule may clean.
@@ -28,7 +29,13 @@ type Scope struct {
 	Base string // real path of the folder; never deleted itself
 	// Match reports whether the rule covers a path, given relative to Base.
 	Match func(relative string, folder bool) bool
+
+	// links allows links themselves to be removed. Only NodeModules sets it.
+	links bool
 }
+
+// Links reports whether links themselves may be removed here.
+func (s Scope) Links() bool { return s.links }
 
 // Outcome says what happened to one item.
 type Outcome struct {

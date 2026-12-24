@@ -25,10 +25,11 @@ var ErrDamaged = errors.New("the settings file is damaged")
 type Settings struct {
 	Version  int      `json:"version"`
 	Excludes []string `json:"excludes"` // files and folders that must never be deleted
+	Projects []string `json:"projects"` // folders where node_modules and backups are looked for
 }
 
 func (s Settings) clone() Settings {
-	s.Excludes = slices.Clone(s.Excludes)
+	s.Excludes, s.Projects = slices.Clone(s.Excludes), slices.Clone(s.Projects)
 	return s
 }
 
@@ -63,9 +64,9 @@ func (s *Store) load() (Settings, error) {
 	if v.Version != version {
 		return Settings{}, errors.Join(ErrDamaged, errors.New("unknown version"))
 	}
-	for _, path := range v.Excludes {
+	for _, path := range slices.Concat(v.Excludes, v.Projects) {
 		if !filepath.IsAbs(path) || strings.HasPrefix(path, `\\`) {
-			return Settings{}, errors.Join(ErrDamaged, errors.New("an excluded path isn't valid"))
+			return Settings{}, errors.Join(ErrDamaged, errors.New("a folder in it isn't valid"))
 		}
 	}
 	return v, nil
@@ -97,6 +98,9 @@ func (s *Store) save(v Settings) error {
 	v.Version = version
 	if v.Excludes == nil {
 		v.Excludes = []string{}
+	}
+	if v.Projects == nil {
+		v.Projects = []string{}
 	}
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {

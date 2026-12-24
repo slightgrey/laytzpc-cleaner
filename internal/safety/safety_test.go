@@ -45,7 +45,7 @@ func wantSkip(t *testing.T, got Outcome, reason string) {
 func TestDeletesWhatThePreviewShowed(t *testing.T) {
 	base := testutil.Dir(t)
 	path := testutil.File(t, 3*testutil.Cluster, base, "a.tmp")
-	got := deleter().Delete(look(t, path), Scope{base, everything})
+	got := deleter().Delete(look(t, path), Scope{Base: base, Match: everything})
 	if !got.Done || got.Freed != 3*testutil.Cluster || testutil.Exists(path) {
 		t.Fatalf("got %+v", got)
 	}
@@ -61,7 +61,7 @@ func TestDeletesLongPaths(t *testing.T) {
 	if len(path) < 300 {
 		t.Fatal("the path is not long enough")
 	}
-	if got := deleter().Delete(look(t, path), Scope{base, everything}); !got.Done || testutil.Exists(path) {
+	if got := deleter().Delete(look(t, path), Scope{Base: base, Match: everything}); !got.Done || testutil.Exists(path) {
 		t.Fatalf("got %+v", got)
 	}
 }
@@ -69,7 +69,7 @@ func TestDeletesLongPaths(t *testing.T) {
 // Rule 10.
 func TestLockedAndReadOnlyFilesAreSkipped(t *testing.T) {
 	base := testutil.Dir(t)
-	scope := Scope{base, everything}
+	scope := Scope{Base: base, Match: everything}
 
 	locked := testutil.File(t, 10, base, "locked.tmp")
 	item := look(t, locked)
@@ -105,7 +105,7 @@ func TestLockedAndReadOnlyFilesAreSkipped(t *testing.T) {
 // Rule 6.
 func TestChangedFilesAreSkipped(t *testing.T) {
 	base := testutil.Dir(t)
-	scope := Scope{base, everything}
+	scope := Scope{Base: base, Match: everything}
 	path := filepath.Join(base, "a.tmp")
 
 	testutil.File(t, 10, path)
@@ -152,7 +152,7 @@ func TestFolderSwappedForJunction(t *testing.T) {
 		}
 		testutil.Junction(t, outside, filepath.Join(base, "sub"))
 	}
-	if got := d.Delete(item, Scope{base, everything}); got.Done {
+	if got := d.Delete(item, Scope{Base: base, Match: everything}); got.Done {
 		t.Fatalf("got %+v", got)
 	}
 	if !testutil.Exists(precious) {
@@ -163,7 +163,7 @@ func TestFolderSwappedForJunction(t *testing.T) {
 	d.beforeOpen = nil
 	item = look(t, precious)
 	item.Path = filepath.Join(base, "sub", "a.tmp")
-	wantSkip(t, d.Delete(item, Scope{base, everything}), SkipMoved)
+	wantSkip(t, d.Delete(item, Scope{Base: base, Match: everything}), SkipMoved)
 	if !testutil.Exists(precious) {
 		t.Fatal("a file outside the folder was deleted")
 	}
@@ -175,7 +175,7 @@ func TestLinksAreSkipped(t *testing.T) {
 	precious := testutil.File(t, 10, outside, "a.tmp")
 	link := filepath.Join(base, "link")
 	testutil.Junction(t, outside, link)
-	wantSkip(t, deleter().Delete(look(t, link), Scope{base, everything}), SkipLink)
+	wantSkip(t, deleter().Delete(look(t, link), Scope{Base: base, Match: everything}), SkipLink)
 	if !testutil.Exists(link) || !testutil.Exists(precious) {
 		t.Fatal("the link or its target is gone")
 	}
@@ -186,14 +186,14 @@ func TestOnlineOnlyFilesAreSkipped(t *testing.T) {
 	base := testutil.Dir(t)
 	path := testutil.File(t, 10, base, "a.tmp")
 	testutil.AddAttributes(t, path, windows.FILE_ATTRIBUTE_OFFLINE)
-	wantSkip(t, deleter().Delete(look(t, path), Scope{base, everything}), SkipOnline)
+	wantSkip(t, deleter().Delete(look(t, path), Scope{Base: base, Match: everything}), SkipOnline)
 }
 
 func TestFoldersAreRemovedOnlyWhenEmpty(t *testing.T) {
 	base := testutil.Dir(t)
 	file := testutil.File(t, 10, base, "sub", "a.tmp")
 	folder := filepath.Dir(file)
-	item, scope := look(t, folder), Scope{base, everything}
+	item, scope := look(t, folder), Scope{Base: base, Match: everything}
 	wantSkip(t, deleter().Delete(item, scope), SkipNotEmpty)
 	if got := deleter().Delete(look(t, file), scope); !got.Done {
 		t.Fatalf("got %+v", got)
@@ -213,17 +213,17 @@ func TestOnlyTheRuleScopeIsAllowed(t *testing.T) {
 	base := testutil.Folder(t, root, "Temp")
 	other := testutil.File(t, 10, root, "Temp2", "a.tmp")
 	inside := testutil.File(t, 10, base, "a.tmp")
-	wantSkip(t, deleter().Delete(look(t, other), Scope{base, everything}), SkipOutside)
-	wantSkip(t, deleter().Delete(look(t, inside), Scope{base, func(string, bool) bool { return false }}), SkipOutside)
+	wantSkip(t, deleter().Delete(look(t, other), Scope{Base: base, Match: everything}), SkipOutside)
+	wantSkip(t, deleter().Delete(look(t, inside), Scope{Base: base, Match: func(string, bool) bool { return false }}), SkipOutside)
 	wantSkip(t, deleter().Delete(look(t, inside), Scope{}), SkipOutside)
 	wantSkip(t, deleter().Delete(look(t, inside), Scope{Base: base}), SkipOutside)
 
 	sneaky := look(t, other)
 	sneaky.Path = base + `\..\Temp2\a.tmp`
-	wantSkip(t, deleter().Delete(sneaky, Scope{base, everything}), SkipOutside)
+	wantSkip(t, deleter().Delete(sneaky, Scope{Base: base, Match: everything}), SkipOutside)
 
 	var seen string
-	deleter().Delete(look(t, testutil.File(t, 1, base, "x", "Y.tmp")), Scope{base, func(rel string, _ bool) bool { seen = rel; return false }})
+	deleter().Delete(look(t, testutil.File(t, 1, base, "x", "Y.tmp")), Scope{Base: base, Match: func(rel string, _ bool) bool { seen = rel; return false }})
 	if seen != `x\Y.tmp` {
 		t.Fatalf("the rule was asked about %q", seen)
 	}
@@ -233,7 +233,7 @@ func TestHardLinkedFilesFreeNothing(t *testing.T) {
 	base := testutil.Dir(t)
 	a := testutil.File(t, 3*testutil.Cluster, base, "a.tmp")
 	testutil.HardLink(t, a, filepath.Join(base, "b.tmp"))
-	if got := deleter().Delete(look(t, a), Scope{base, everything}); !got.Done || got.Freed != 0 {
+	if got := deleter().Delete(look(t, a), Scope{Base: base, Match: everything}); !got.Done || got.Freed != 0 {
 		t.Fatalf("got %+v", got)
 	}
 }
@@ -245,7 +245,7 @@ func TestExcludes(t *testing.T) {
 	other := testutil.File(t, 10, base, "Keep Me Not", "a.tmp")
 	d := deleter()
 	d.Excludes = NewExcludes([]string{strings.ToLower(filepath.Join(base, "Keep Me")), alone})
-	scope := Scope{base, everything}
+	scope := Scope{Base: base, Match: everything}
 	for _, path := range []string{kept, alone, filepath.Join(base, "Keep Me")} {
 		wantSkip(t, d.Delete(look(t, path), scope), SkipExcluded)
 	}

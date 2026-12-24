@@ -23,6 +23,8 @@ const (
 	Deleted   Result = "deleted"
 	Recycled  Result = "recycled"
 	Emptied   Result = "emptied"
+	Running   Result = "running" // an outside tool was started
+	Ran       Result = "ran"     // and it finished
 	Skipped   Result = "skipped"
 	Finished  Result = "finished"
 	Cancelled Result = "cancelled"

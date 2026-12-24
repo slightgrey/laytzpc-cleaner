@@ -38,7 +38,7 @@ type Deleter struct {
 // Delete permanently removes one item that a preview listed. Everything is
 // checked on an open handle, and that same handle is used to delete.
 func (d *Deleter) Delete(item Item, scope Scope) Outcome {
-	return d.remove(item, scope, false)
+	return d.remove(item, scope)
 }
 
 // Allowed returns why an item would be refused because of where it is, or "".
@@ -84,7 +84,7 @@ func relative(path string, n int) string {
 	return path[start:]
 }
 
-func (d *Deleter) remove(item Item, scope Scope, allowLink bool) Outcome {
+func (d *Deleter) remove(item Item, scope Scope) Outcome {
 	if reason := d.check(item.Path, scope, item.Folder); reason != "" {
 		return skipped(reason)
 	}
@@ -97,7 +97,7 @@ func (d *Deleter) remove(item Item, scope Scope, allowLink bool) Outcome {
 		return skipped(explain(err))
 	}
 	defer windows.CloseHandle(h)
-	state, reason := d.verify(h, item, allowLink)
+	state, reason := d.verify(h, item, scope.links)
 	if reason != "" {
 		return skipped(reason)
 	}
@@ -144,7 +144,7 @@ func (d *Deleter) verify(h windows.Handle, item Item, allowLink bool) (opened, s
 	if entry.IsOnlineOnly() {
 		return s, SkipOnline
 	}
-	if entry.IsDir() != item.Folder {
+	if entry.IsDir() != item.Folder || entry.IsLink() != item.Link {
 		return s, SkipChanged
 	}
 	// Read-only on a folder only means it has a custom icon or view.

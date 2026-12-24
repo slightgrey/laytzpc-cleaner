@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Category } from "../api";
-import { PathList } from "../components/PathList";
+import { FileToggle, Footer, ResultItem, Working } from "../components/cleaning";
 import { Button, Dialog, Heading, Label, Notice } from "../components/ui";
 import { recycleBin, type Finding } from "../lib/cleanup";
 import { formatCount, formatSize } from "../lib/format";
@@ -16,7 +16,7 @@ export function CleanUp({ cleanup }: { cleanup: Cleanup }) {
     <div className="flex min-h-full flex-col gap-5 px-8 pt-8 pb-6">
       {error && <Notice tone="danger" action={<Button onClick={() => { setError(""); void check(); }}>Check again</Button>}>{error}</Notice>}
       {stage === "cleaning" ? (
-        <Working cleanup={cleanup} title="Cleaning up" done="removed" />
+        <Working {...cleanup} title="Cleaning up" done="removed" />
       ) : stage === "done" ? (
         <Results cleanup={cleanup} />
       ) : previewing && stage === "ready" ? (
@@ -25,19 +25,6 @@ export function CleanUp({ cleanup }: { cleanup: Cleanup }) {
         <Cards cleanup={cleanup} onPreview={() => setPreviewing(true)} />
       )}
     </div>
-  );
-}
-
-function Working({ cleanup, title, done }: { cleanup: Cleanup; title: string; done: string }) {
-  const { progress, stopping, stop } = cleanup;
-  return (
-    <section aria-label={title} className="flex items-center justify-between gap-6 rounded-lg border border-line bg-accent-soft px-5 py-4">
-      <div>
-        <p className="font-semibold">{stopping ? "Stopping after the current file…" : `${title}…`}</p>
-        <p className="tabular-nums">{formatCount(progress?.items ?? 0, "file")} {done}, {formatSize(progress?.bytes ?? 0)}</p>
-      </div>
-      <Button onClick={stop} disabled={stopping}>Cancel</Button>
-    </section>
   );
 }
 
@@ -56,7 +43,7 @@ function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void
       <Heading title="Clean up" aside={<Button onClick={check} disabled={stage === "checking"}>Check again</Button>}>
         Choose what to clean. You'll see every file before anything is deleted.
       </Heading>
-      {stage === "checking" && <Working cleanup={cleanup} title="Checking what can be cleaned" done="found" />}
+      {stage === "checking" && <Working {...cleanup} title="Checking what can be cleaned" done="found" />}
       <CategoryList cleanup={cleanup} categories={categories.filter((c) => !c.admin)} />
       {admin.length > 0 && (
         <section aria-labelledby="admin" className="flex flex-col gap-3">
@@ -113,10 +100,6 @@ function CategoryList({ cleanup, categories }: { cleanup: Cleanup; categories: C
   );
 }
 
-function Footer({ children }: { children: React.ReactNode }) {
-  return <div className="sticky bottom-0 -mx-8 mt-auto -mb-6 flex items-center justify-between gap-4 border-t border-line bg-page px-8 py-3">{children}</div>;
-}
-
 function Preview({ cleanup, onBack }: { cleanup: Cleanup; onBack: () => void }) {
   const { selection, found, clean } = cleanup;
   const [asking, setAsking] = useState<"" | "files" | "bin">("");
@@ -168,7 +151,6 @@ function Bins({ finding }: { finding: Finding }) {
 }
 
 function PreviewCategory({ category, finding }: { category: Category; finding: Finding }) {
-  const [open, setOpen] = useState(false);
   const isBin = category.id === recycleBin;
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-line bg-surface px-5 py-4">
@@ -191,9 +173,8 @@ function PreviewCategory({ category, finding }: { category: Category; finding: F
           <p className="text-quiet">Windows reports only a total here, so there is no file list. Open the Recycle Bin on your desktop to look through it.</p>
         </>
       ) : (
-        <Button className="w-fit" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide files" : "Show files"}</Button>
+        <FileToggle id={`${finding.preview} ${category.id}`} name={category.name} load={(offset, limit) => api.previewFiles(finding.preview, category.id, offset, limit)} />
       )}
-      {open && <PathList id={`${finding.preview} ${category.id}`} label={`Files in ${category.name}`} load={(offset, limit) => api.previewFiles(finding.preview, category.id, offset, limit)} />}
     </li>
   );
 }
@@ -214,27 +195,9 @@ function Results({ cleanup }: { cleanup: Cleanup }) {
       </p>
       <ul className="flex flex-col gap-3">
         {results.reports.map((r) => (
-          <ResultCategory key={r.category} name={categories.find((c) => c.id === r.category)?.name ?? r.category} item={r.category === recycleBin ? "item" : "file"} report={r} />
+          <ResultItem key={r.category} name={categories.find((c) => c.id === r.category)?.name ?? r.category} item={r.category === recycleBin ? "item" : "file"} report={r} />
         ))}
       </ul>
     </>
-  );
-}
-
-function ResultCategory({ name, item, report }: { name: string; item: string; report: NonNullable<Cleanup["results"]>["reports"][number] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <li className="flex flex-col gap-3 rounded-lg border border-line bg-surface px-5 py-4">
-      <div className="flex items-center justify-between gap-6">
-        <div>
-          <h2 className="font-semibold">{name}</h2>
-          <p className="tabular-nums text-quiet">
-            {formatCount(report.removed, item)} removed, {formatSize(report.freed)} freed{report.skipped > 0 && `, ${formatCount(report.skipped, "item")} left in place`}
-          </p>
-        </div>
-        {report.skipped > 0 && <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide reasons" : "Show reasons"}</Button>}
-      </div>
-      {open && <PathList id={`skipped ${report.preview} ${report.category}`} label={`Items left in place in ${name}`} load={(offset, limit) => api.cleanSkipped(report.preview, report.category, offset, limit)} />}
-    </li>
   );
 }

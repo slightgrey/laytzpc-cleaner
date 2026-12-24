@@ -17,18 +17,19 @@ import (
 type CleanService struct {
 	core *Core
 
-	mu      sync.Mutex
-	number  int              // the newest preview, from here or from the helper
-	user    int              // the number of preview
-	preview *cleaner.Preview // or nil
-	admin   admin
-	skipped map[int]map[string][]cleaner.Skipped // by preview and category
-	cancel  context.CancelFunc
+	mu       sync.Mutex
+	number   int                      // the newest preview, from here or from the helper
+	previews map[int]*cleaner.Preview // those that can still be used, by number
+	user     int                      // the latest preview of Clean Up
+	modules  int                      // the latest preview of node_modules folders
+	admin    admin
+	skipped  map[int]map[string][]cleaner.Skipped // by preview and category
+	cancel   context.CancelFunc
 }
 
 // NewCleanService creates the service.
 func NewCleanService(core *Core) *CleanService {
-	return &CleanService{core: core, skipped: map[int]map[string][]cleaner.Skipped{}}
+	return &CleanService{core: core, previews: map[int]*cleaner.Preview{}, skipped: map[int]map[string][]cleaner.Skipped{}}
 }
 
 // Category is one card on the Clean Up screen.
@@ -155,7 +156,7 @@ func (s *CleanService) Check() (*Preview, error) {
 	ctx, end := s.begin()
 	defer end()
 	s.mu.Lock()
-	s.preview = nil
+	delete(s.previews, s.user)
 	s.mu.Unlock()
 
 	var ids []string
@@ -169,11 +170,18 @@ func (s *CleanService) Check() (*Preview, error) {
 	if err != nil {
 		return nil, cleanError(err)
 	}
+	return s.hold(p, &s.user), nil
+}
+
+// hold keeps a preview until it is used or replaced by a newer one of its kind.
+func (s *CleanService) hold(p *cleaner.Preview, latest *int) *Preview {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	delete(s.previews, *latest)
 	s.number++
-	s.user, s.preview = s.number, p
-	return &Preview{Number: s.number, Found: found(p)}, nil
+	*latest = s.number
+	s.previews[s.number] = p
+	return &Preview{Number: s.number, Found: found(p)}
 }
 
 func found(p *cleaner.Preview) []Found {
@@ -191,10 +199,11 @@ func found(p *cleaner.Preview) []Found {
 func (s *CleanService) previewOf(number int) (*cleaner.Preview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.preview == nil || number != s.user {
+	p := s.previews[number]
+	if p == nil {
 		return nil, errOldPreview
 	}
-	return s.preview, nil
+	return p, nil
 }
 
 // PathRow is one file in a preview or one skipped item in the results.
@@ -277,7 +286,7 @@ func (s *CleanService) Clean(number int, categories []string, emptyBin bool) (*R
 	stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.preview = nil
+	delete(s.previews, number)
 	if err != nil {
 		return nil, cleanError(err)
 	}

@@ -19,16 +19,18 @@ var assets embed.FS
 
 func main() {
 	var window *application.WebviewWindow
-	core := app.NewCore(hooks.host, app.Parts{DataFolder: dataFolder(), Recycler: hooks.recycler, Bin: hooks.bin, Helper: hooks.helper})
+	core := app.NewCore(hooks.host, app.Parts{DataFolder: dataFolder(), Recycler: hooks.recycler, Bin: hooks.bin, Helper: hooks.helper, Locate: hooks.locate})
 	core.DeleteOldLogs()
-	scans := app.NewScanService(core)
+	scans, clean := app.NewScanService(core), app.NewCleanService(core)
+	recycle := app.NewRecycleService(core, scans)
 	a := application.New(application.Options{
 		Name:        appinfo.Name,
 		Description: "Shows what uses disk space and safely removes what isn't needed",
 		Services: []application.Service{
 			application.NewService(scans),
-			application.NewService(app.NewCleanService(core)),
-			application.NewService(app.NewRecycleService(core, scans)),
+			application.NewService(clean),
+			application.NewService(recycle),
+			application.NewService(app.NewDeveloperService(core, clean, recycle)),
 			application.NewService(app.NewSettingsService(core)),
 		},
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

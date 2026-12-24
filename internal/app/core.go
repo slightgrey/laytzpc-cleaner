@@ -23,6 +23,7 @@ type Core struct {
 	settings *settings.Store
 	log      *logger.Log
 	guard    *safety.Guard
+	tools    safety.Tools
 	engine   *cleaner.Engine
 	recycler safety.Recycler
 	synced   func() []string // folders kept in sync with the cloud
@@ -41,17 +42,19 @@ type Parts struct {
 	Recycler   safety.Recycler
 	Bin        safety.Bin
 	Helper     func() (*helper.Client, error)
+	Locate     func(dataFolder string) (safety.Locations, error) // usually safety.ThisPC
 }
 
 // NewCore prepares the app. Scanning works even if cleanup can't be offered.
 func NewCore(host Host, p Parts) *Core {
 	c := &Core{host: host, settings: settings.NewStore(p.DataFolder), log: logger.New(filepath.Join(p.DataFolder, "logs")), recycler: p.Recycler, synced: winapi.SyncRoots}
-	where, err := safety.ThisPC(p.DataFolder)
+	where, err := p.Locate(p.DataFolder)
 	if err != nil {
 		c.problem = errors.New("Windows didn't say where its own folders are, so cleaning is turned off. Scanning still works. Restart the PC and try again.")
 		return c
 	}
 	c.guard = safety.NewGuard(where)
+	c.tools = safety.Tools{Folder: where.Windows} // always there, and never a project
 	all, problems := rules.Load(builtin.Files)
 	for _, problem := range problems {
 		_ = c.log.Note("", problem.Error())

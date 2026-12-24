@@ -31,6 +31,13 @@ func init() {
 	bin := safety.SandboxBin(filepath.Join(sandbox, "Bin"), sandbox)
 	hooks.recycler, hooks.bin = bin, bin
 	hooks.helper = func() (*helper.Client, error) { return pretendAdmin(sandbox) }
+	// The test folder is inside AppData, where projects are normally refused.
+	hooks.locate = func(data string) (safety.Locations, error) {
+		l, err := safety.ThisPC(data)
+		l.AppDataRoots, l.UserProfiles = nil, ""
+		return l, err
+	}
+	os.Setenv("PATH", filepath.Join(sandbox, "Tools")) // no real tool can be found
 	hooks.browserArgs = []string{"--remote-debugging-port=" + os.Getenv("LAYTZPC_UITEST_PORT")}
 }
 
