@@ -3,6 +3,7 @@ package logger
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -25,12 +26,13 @@ const (
 	Skipped   Result = "skipped"
 	Finished  Result = "finished"
 	Cancelled Result = "cancelled"
+	Note      Result = "note" // something was left out, outside any cleanup
 )
 
 // Entry is one line of the log.
 type Entry struct {
 	Time     time.Time `json:"time"`
-	Session  string    `json:"session"`
+	Session  string    `json:"session,omitempty"`
 	Category string    `json:"category,omitempty"`
 	Path     string    `json:"path,omitempty"`
 	Size     int64     `json:"size"`
@@ -44,6 +46,13 @@ type Log struct{ folder string }
 // New uses the given folder, which doesn't have to exist yet.
 func New(folder string) *Log { return &Log{folder: folder} }
 
+func (l *Log) open(day time.Time) (*os.File, error) {
+	if err := os.MkdirAll(l.folder, 0o755); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(filepath.Join(l.folder, safety.LogName(day)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+}
+
 // Session is one cleanup. Its lines share a session name.
 type Session struct {
 	mu   sync.Mutex
@@ -53,11 +62,8 @@ type Session struct {
 
 // Start opens the log for one cleanup. If it fails, the cleanup must not run.
 func (l *Log) Start() (*Session, error) {
-	if err := os.MkdirAll(l.folder, 0o755); err != nil {
-		return nil, err
-	}
 	now := time.Now()
-	f, err := os.OpenFile(filepath.Join(l.folder, safety.LogName(now)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := l.open(now)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +73,17 @@ func (l *Log) Start() (*Session, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// Note writes one line that isn't part of a cleanup, such as a rule that was
+// left out.
+func (l *Log) Note(category, reason string) error {
+	f, err := l.open(time.Now())
+	if err != nil {
+		return err
+	}
+	s := &Session{file: f}
+	return errors.Join(s.Write(Entry{Category: category, Result: Note, Reason: reason}), f.Close())
 }
 
 // Write adds one line straight away, so that a crash can't lose it.

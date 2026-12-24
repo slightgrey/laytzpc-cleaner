@@ -27,6 +27,7 @@ const (
 	flagOnlineOnly uint8 = 1 << iota
 	flagCloud
 	flagRepeatLink // another name for a file that was already counted
+	flagGone       // no longer there; see Forget
 )
 
 type fileRec struct {

@@ -363,9 +363,14 @@ func TestNothingRunsWhenSomethingIsUnclear(t *testing.T) {
 	if _, err := p.Scan(context.Background(), []string{"user-temp"}, new(Progress)); err == nil {
 		t.Error("scanning must stop when the exclude list can't be read")
 	}
-	p.settingsErr = nil
+	if !strings.Contains(p.log(t), `"result":"note"`) {
+		t.Error("folders that were left out should be in the log")
+	}
+	kept(t, a, project)
 
 	// The log can't be written, because a file is where its folder should be.
+	p = newPC(t)
+	a = p.old(t, cl, "Temp", "a.tmp")
 	testutil.File(t, 1, p.logs)
 	c, err = p.scan(t, "user-temp").Confirm([]string{"user-temp"})
 	if err != nil {
@@ -374,7 +379,7 @@ func TestNothingRunsWhenSomethingIsUnclear(t *testing.T) {
 	if _, err := p.Clean(context.Background(), c, new(Progress)); err == nil {
 		t.Error("cleaning must stop when the log can't be written")
 	}
-	kept(t, a, project)
+	kept(t, a)
 }
 
 func TestCancel(t *testing.T) {

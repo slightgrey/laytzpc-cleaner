@@ -88,58 +88,60 @@ No deletion code at all in this phase.
 Build and test the safety layer before anything that uses it.
 
 ### Safety layer
-- [ ] **2A.1 Resolve and compare paths.** Resolve each path to its real location and compare whole segments. *(rule 4)*
+- [x] **2A.1 Resolve and compare paths.** Resolve each path to its real location and compare whole segments. *(rule 4)*
   - Check: tests cover `..`, `C:\Temp` against `C:\Temp2`, mixed case, trailing dots and spaces, 8.3 short names and long paths.
-- [ ] **2A.2 Add protected paths:** the three lists in §5, using the real Windows folder locations. *(rule 2)*
+- [x] **2A.2 Add protected paths:** the three lists in §5, using the real Windows folder locations. *(rule 2)*
   - Check: every protected path is refused, including Docker, WSL and database files. A file in `%TEMP%` is allowed.
-- [ ] **2A.3 Delete through one handle.** Open without following links, check file ID, path, size and date, then delete with the same handle. Don't use `os.Remove` or `os.RemoveAll`. *(rules 5, 6, 10)*
+- [x] **2A.3 Delete through one handle.** Open without following links, check file ID, path, size and date, then delete with the same handle. Don't use `os.Remove` or `os.RemoveAll`. *(rules 5, 6, 10)*
   - Check: replaced, modified, locked and read-only files are skipped, and read-only files stay read-only. Outside files survive both a junction in the temp folder and a folder swapped for a junction.
-- [ ] **2A.4 Remove empty folders only,** and never a rule's base folder.
+- [x] **2A.4 Remove empty folders only,** and never a rule's base folder.
   - Check: a folder that still holds a skipped or new file stays.
-- [ ] **2A.5 Move files to the Recycle Bin,** never deleting permanently instead.
+- [x] **2A.5 Move files to the Recycle Bin,** never deleting permanently instead.
   - Check: a file too large to recycle, or on an unsupported drive, stays in place with a reason.
-- [ ] **2A.6 Tighten the automated check** so deletion code is allowed only in `/internal/safety` and tests. *(rule 3)*
+- [x] **2A.6 Tighten the automated check** so deletion code is allowed only in `/internal/safety` and tests. *(rule 3)*
   - Check: deletion code placed in `/internal/cleaner` on purpose makes it fail.
 
 ### Rules, settings and log
-- [ ] **2A.7 Load and validate rules** in the §6 format. Disable invalid ones and log why. *(rule 9)*
+- [x] **2A.7 Load and validate rules** in the §6 format. Disable invalid ones and log why. *(rule 9)*
   - Check: tests cover missing fields, unknown schema versions, `..`, absolute patterns, and empty or missing environment variables.
-- [ ] **2A.8 Match files to rules** using include, exclude and minimum age.
+- [x] **2A.8 Match files to rules** using include, exclude and minimum age.
   - Check: exclude always wins. A recently created file with an old modified date is kept. A path outside every rule is refused. *(rule 1)*
-- [ ] **2A.9 Save settings and the exclude list,** and apply it in `/internal/safety`.
+- [x] **2A.9 Save settings and the exclude list,** and apply it in `/internal/safety`.
   - Check: excluded files and folders are never deleted or recycled. If the settings file is damaged, cleanup is blocked with a clear message.
-- [ ] **2A.10 Write the cleanup log** as each deletion happens. Remove the app's logs after 30 days, through `/internal/safety`.
+- [x] **2A.10 Write the cleanup log** as each deletion happens. Remove the app's logs after 30 days, through `/internal/safety`.
   - Check: stopping the app partway leaves a readable log. Only the app's own old logs are removed.
 
 ### Categories
-- [ ] **2A.11 User temp,** older than 24 hours.
+- [x] **2A.11 User temp,** older than 24 hours.
   - Check: the category is refused if `%TEMP%` is a drive root, profile root, project folder or unrecognized folder. *(rule 9)*
-- [ ] **2A.12 Thumbnail and DirectX shader caches.**
+- [x] **2A.12 Thumbnail and DirectX shader caches.**
   - Check: locked thumbnail files are shown as a normal skip, not an error.
-- [ ] **2A.13 User crash dumps and error reports.**
-- [ ] **2A.14 Browser caches.** First confirm the folder names in §4 against current Chrome, Edge and Firefox installs. Skip running browsers, and explain that Edge may still run in the background.
+- [x] **2A.13 User crash dumps and error reports.**
+- [x] **2A.14 Browser caches.** First confirm the folder names in §4 against current Chrome, Edge and Firefox installs. Skip running browsers, and explain that Edge may still run in the background.
   - Check: in a sample profile, only the allowed folders are matched. Cookies, history, passwords, sessions, `Service Worker` and site storage are never matched.
-- [ ] **2A.15 Recycle Bin:** item count and size per drive, with its own permanent-delete confirmation.
+- [x] **2A.15 Recycle Bin:** item count and size per drive, with its own permanent-delete confirmation.
   - Check: if the contents changed since the preview, emptying stops and shows the new numbers. Tests use a fake bin, never the real one.
 
 ### Cleanup flow
-- [ ] **2A.16 Build the preview:** a fixed list of files per category, with size, count and explanation. *(rule 7)*
+- [x] **2A.16 Build the preview:** a fixed list of files per category, with size, count and explanation. *(rule 7)*
   - Check: cleaning without a confirmed preview is refused, and a file added after the preview is not deleted.
-- [ ] **2A.17 Run the cleanup** with progress, cancel and a reason for each skipped file.
+- [x] **2A.17 Run the cleanup** with progress, cancel and a reason for each skipped file.
   - Check: cancel stops after the current file, and one bad file never stops the rest.
-- [ ] **2A.18 Report results.** Keep "freed" and "moved to Recycle Bin" separate.
+- [x] **2A.18 Report results.** Keep "freed" and "moved to Recycle Bin" separate.
   - Check: the freed amount closely matches the real change in free space.
 
 ### User interface
-- [ ] **2A.19 Clean Up screen:** category cards with size, label, explanation and the defaults in §4. Show "Clean up" on Home.
-- [ ] **2A.20 Preview, confirm and results screens.** Page the full file list. The confirmation says that deletion is permanent.
-- [ ] **2A.21 "Move to Recycle Bin" in Big Files.** Disable it for protected and online-only files, with the reason. Warn that recycling a synced file also removes it from the cloud and other devices. *(rule 8)*
-- [ ] **2A.22 Settings screen** with the exclude list.
+- [x] **2A.19 Clean Up screen:** category cards with size, label, explanation and the defaults in §4. Show "Clean up" on Home.
+- [x] **2A.20 Preview, confirm and results screens.** Page the full file list. The confirmation says that deletion is permanent.
+- [x] **2A.21 "Move to Recycle Bin" in Big Files.** Disable it for protected and online-only files, with the reason. Warn that recycling a synced file also removes it from the cloud and other devices. *(rule 8)*
+- [x] **2A.22 Settings screen** with the exclude list.
 
 ### Phase 2A gate
 - [ ] **2A.23 Run the full flow in a virtual machine,** not on real user folders.
-- [ ] **2A.24 Review the safety tests.** Confirm that every §5 rule used in this phase has a passing test from §9.
+  - Status: waiting for you. So far the flow was only run against a test folder with a pretend Recycle Bin.
+- [x] **2A.24 Review the safety tests.** Confirm that every §5 rule used in this phase has a passing test from §9.
 - [ ] **2A.25 Go through every Phase 2A "Done when" item,** show the results and **stop for approval**.
+  - Status: results are in `docs/phase-2a-results.md`. Tick this after 2A.23 and your review.
 
 ---
 

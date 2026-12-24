@@ -5,6 +5,7 @@ import "github.com/wailsapp/wails/v3/pkg/application"
 func init() {
 	application.RegisterEvent[ScanProgress](EventScanProgress)
 	application.RegisterEvent[ScanFinished](EventScanFinished)
+	application.RegisterEvent[CleanProgress](EventCleanProgress)
 }
 
 // WailsHost connects the services to the running desktop app.
@@ -17,6 +18,12 @@ func (WailsHost) Emit(event string, data any) { application.Get().Event.Emit(eve
 func (WailsHost) ChooseFolder(title string) (string, error) {
 	return application.Get().Dialog.OpenFile().SetTitle(title).
 		CanChooseDirectories(true).CanChooseFiles(false).PromptForSingleSelection()
+}
+
+// ChooseFile shows the Windows file picker.
+func (WailsHost) ChooseFile(title string) (string, error) {
+	return application.Get().Dialog.OpenFile().SetTitle(title).
+		CanChooseDirectories(false).CanChooseFiles(true).PromptForSingleSelection()
 }
 
 // CopyText puts text on the clipboard.

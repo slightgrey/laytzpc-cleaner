@@ -1,7 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { api, type FilePage, type FileQuery, type FileRow, type ScanSummary } from "../api";
+import { api, type FilePage, type FileQuery, type FileRow, type RecyclePlan, type RecycleResults, type ScanSummary } from "../api";
 import { ItemActions } from "../components/ItemActions";
+import { RecycleDialog } from "../components/RecycleDialog";
 import { Button, Heading, Notice, Select } from "../components/ui";
 import { errorText, formatCount, formatDate, formatSize, kinds, lengthDiffers } from "../lib/format";
 import { usePagedList } from "../lib/usePagedList";
@@ -23,9 +24,16 @@ const columns: [key: string, title: string, className: string][] = [
   ["kind", "Type", ""],
   ["modified", "Modified", ""],
 ];
-const grid = "grid grid-cols-[minmax(160px,3fr)_minmax(140px,3fr)_120px_96px_110px_72px] items-center gap-3 px-4";
+const grid = "grid grid-cols-[20px_minmax(160px,3fr)_minmax(140px,3fr)_120px_96px_110px_72px] items-center gap-3 px-4";
 
-export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; query: FileQuery; onQuery: (query: FileQuery) => void }) {
+/** Files that were ticked, by ID, with their size on disk. */
+type Picked = ReadonlyMap<number, number>;
+const maxPicked = 1000;
+
+export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summary: ScanSummary; revision: number; query: FileQuery; onQuery: (query: FileQuery) => void; onMoved: (summary: ScanSummary) => void }) {
+  const [picked, setPicked] = useState<Picked>(new Map());
+  const [plan, setPlan] = useState<RecyclePlan | null>(null);
+  const [moved, setMoved] = useState<RecycleResults | null>(null);
   const search = useDeferredValue(query.search);
   const [settled, setSettled] = useState(search);
   useEffect(() => {
@@ -33,7 +41,7 @@ export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; qu
     return () => clearTimeout(timer);
   }, [search]);
   const active = { ...query, search: settled };
-  const list = usePagedList<FileRow, FilePage>(`${summary.scan} ${JSON.stringify(active)}`, (offset, limit) => api.files(summary.scan, active, offset, limit));
+  const list = usePagedList<FileRow, FilePage>(`${summary.scan} ${revision} ${JSON.stringify(active)}`, (offset, limit) => api.files(summary.scan, active, offset, limit));
   const [error, setError] = useState<unknown>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const count = Math.min(list?.total ?? 0, maxRows);
@@ -52,6 +60,21 @@ export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; qu
   const set = (change: Partial<FileQuery>) => onQuery({ ...query, ...change });
   const sortBy = (key: string) => set(query.sort === key ? { ascending: !query.ascending } : { sort: key, ascending: key !== "size" && key !== "modified" });
   const problem = error ?? list?.error;
+  const pick = (file: FileRow, on: boolean) => {
+    const next = new Map(picked);
+    if (on) next.set(file.id, file.sizeOnDisk);
+    else next.delete(file.id);
+    setPicked(next);
+  };
+  const ask = async () => {
+    setMoved(null);
+    try {
+      setPlan(await api.prepareRecycle(summary.scan, [...picked.keys()]));
+    } catch (e) {
+      setError(e);
+    }
+  };
+  const pickedSize = [...picked.values()].reduce((sum, size) => sum + size, 0);
 
   return (
     <div className="flex h-full flex-col gap-4 px-8 pt-8 pb-6">
@@ -65,10 +88,33 @@ export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; qu
         <Select label="Type" options={[["", "All types"], ...Object.entries(kinds)]} value={query.kind} onChange={(e) => set({ kind: e.target.value })} />
         <Select label="Last changed before" options={ages} value={query.olderThanDays} onChange={(e) => set({ olderThanDays: Number(e.target.value) })} />
       </div>
+      {picked.size > 0 && (
+        <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-accent-soft py-2 pr-2 pl-4">
+          <p role="status" className="tabular-nums"><strong className="font-semibold">{formatCount(picked.size, "file")}</strong> selected, {formatSize(pickedSize)}</p>
+          <div className="flex gap-2">
+            <Button onClick={() => setPicked(new Map())}>Clear selection</Button>
+            <Button look="primary" onClick={ask}>Move to Recycle Bin…</Button>
+          </div>
+        </div>
+      )}
+      {moved && <Moved results={moved} onClose={() => setMoved(null)} />}
+      {plan && (
+        <RecycleDialog
+          plan={plan}
+          onClose={() => setPlan(null)}
+          onMoved={(results) => {
+            setPlan(null);
+            setPicked(new Map());
+            setMoved(results);
+            if (results.summary) onMoved(results.summary);
+          }}
+        />
+      )}
       {problem != null && <Notice tone="danger" action={<Button onClick={() => { setError(null); list?.want(from, to); }}>Try again</Button>}>{errorText(problem)}</Notice>}
       <div role="table" aria-label="Big files" aria-rowcount={list?.total ?? 0} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface">
         <div role="rowgroup" className="border-b border-line bg-raised [scrollbar-gutter:stable] overflow-hidden">
           <div role="row" className={`${grid} h-10 text-xs font-semibold text-quiet`}>
+            <div role="columnheader"><span className="sr-only">Select</span></div>
             {columns.map(([key, title, className]) => {
               const on = query.sort === key;
               return (
@@ -86,7 +132,7 @@ export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; qu
           <div className="relative" style={{ height: rows.getTotalSize() }}>
             {visible.map((v) => (
               <div key={v.key} role="row" aria-rowindex={v.index + 1} className={`${grid} absolute inset-x-0 top-0 border-b border-line/60 hover:bg-raised`} style={{ height: rowHeight, transform: `translateY(${v.start}px)` }}>
-                <Row file={list?.row(v.index)} scan={summary.scan} onError={setError} />
+                <Row file={list?.row(v.index)} scan={summary.scan} picked={picked} onPick={pick} onError={setError} />
               </div>
             ))}
           </div>
@@ -98,11 +144,36 @@ export function BigFiles({ summary, query, onQuery }: { summary: ScanSummary; qu
   );
 }
 
-function Row({ file, scan, onError }: { file: FileRow | undefined; scan: number; onError: (error: unknown) => void }) {
-  if (!file) return <div role="cell" className="text-quiet">Loading…</div>;
+function Moved({ results, onClose }: { results: RecycleResults; onClose: () => void }) {
+  return (
+    <Notice tone={results.skipped.length || results.problem ? "warn" : "info"} action={<Button onClick={onClose}>Close</Button>}>
+      {results.moved > 0 && <p><strong>{formatCount(results.moved, "file")} moved to the Recycle Bin</strong> ({formatSize(results.size)}). Empty the Recycle Bin to free the space.</p>}
+      {results.problem && <p>{results.problem}</p>}
+      {results.skipped.length > 0 && (
+        <>
+          <p>{formatCount(results.skipped.length, "file")} left in place:</p>
+          <ul className="max-h-32 overflow-y-auto">
+            {results.skipped.map((f) => <li key={f.path} className="break-all">{f.path}: {f.reason}</li>)}
+          </ul>
+        </>
+      )}
+    </Notice>
+  );
+}
+
+function Row({ file, scan, picked, onPick, onError }: { file: FileRow | undefined; scan: number; picked: Picked; onPick: (file: FileRow, on: boolean) => void; onError: (error: unknown) => void }) {
+  if (!file) return <><div role="cell" /><div role="cell" className="text-quiet">Loading…</div></>;
+  const on = picked.has(file.id);
+  const full = !on && picked.size >= maxPicked;
   return (
     <>
-      <div role="cell" className="truncate font-medium" title={file.name}>{file.name}</div>
+      <div role="cell">
+        <input type="checkbox" className="block size-4 accent-accent disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Select ${file.name}`} aria-describedby={file.blocked ? `why-${file.id}` : undefined} title={file.blocked || (full ? "Move the files you already selected first." : undefined)} disabled={!!file.blocked || full} checked={on} onChange={(e) => onPick(file, e.target.checked)} />
+      </div>
+      <div role="cell" className="min-w-0 leading-tight">
+        <span className="block truncate font-medium" title={file.name}>{file.name}</span>
+        {file.blocked && <span id={`why-${file.id}`} className="block truncate text-xs text-quiet" title={file.blocked}>Can't be moved: {file.blocked}</span>}
+      </div>
       <div role="cell" className="truncate text-quiet" title={file.folder}>{file.folder}</div>
       <div role="cell" className="text-right leading-tight tabular-nums">
         {file.onlineOnly ? <span>Online only</span> : <span className="font-semibold">{formatSize(file.sizeOnDisk)}</span>}

@@ -3,18 +3,39 @@
 package main
 
 import (
+	"log"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"laytzpc-cleaner/internal/app"
+	"laytzpc-cleaner/internal/safety"
 )
 
 // This file is never part of a normal build. It lets a test script connect to
-// the window and answer the folder picker.
+// the window and answer the file pickers. Everything that cleanup rules can
+// reach, and the Recycle Bin, is replaced by a pretend one in a test folder.
 func init() {
+	sandbox := os.Getenv("LAYTZPC_UITEST_SANDBOX")
+	if !filepath.IsAbs(sandbox) || !strings.Contains(strings.ToLower(sandbox), `\temp\`) {
+		log.Fatal("LAYTZPC_UITEST_SANDBOX must be a test folder inside the temp folder")
+	}
+	local := filepath.Join(sandbox, "Local")
+	os.Setenv("LOCALAPPDATA", local)
+	os.Setenv("TEMP", filepath.Join(local, "Temp"))
+	os.Setenv("TMP", filepath.Join(local, "Temp"))
 	hooks.host = testHost{}
+	bin := safety.SandboxBin(filepath.Join(sandbox, "Bin"), sandbox)
+	hooks.recycler, hooks.bin = bin, bin
 	hooks.browserArgs = []string{"--remote-debugging-port=" + os.Getenv("LAYTZPC_UITEST_PORT")}
 }
 
 type testHost struct{ app.WailsHost }
 
-func (testHost) ChooseFolder(string) (string, error) { return os.Getenv("LAYTZPC_UITEST_FOLDER"), nil }
+func answer() (string, error) {
+	data, err := os.ReadFile(os.Getenv("LAYTZPC_UITEST_ANSWER"))
+	return strings.TrimSpace(string(data)), err
+}
+
+func (testHost) ChooseFolder(string) (string, error) { return answer() }
+func (testHost) ChooseFile(string) (string, error)   { return answer() }

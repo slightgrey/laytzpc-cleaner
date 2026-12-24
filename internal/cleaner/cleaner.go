@@ -67,6 +67,9 @@ type FileInfo struct {
 	Size int64
 }
 
+// Listed returns how many files List can return.
+func (f *Found) Listed() int { return len(f.files) }
+
 // List returns one page of the files in a preview.
 func (f *Found) List(offset, limit int) []FileInfo {
 	start := min(max(offset, 0), len(f.files))
@@ -160,6 +163,7 @@ func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, pro
 			base, note := e.base(loc)
 			if note != "" {
 				f.Notes = append(f.Notes, note)
+				_ = e.Log.Note(rule.Category, note) // a scan changes nothing, so it can go on
 			}
 			if base == "" {
 				continue
@@ -216,9 +220,9 @@ func (e *Engine) runningNote(rule *rules.Rule) string {
 		if err != nil {
 			return "Windows couldn't say whether " + name + " is open, so it was skipped."
 		}
-		note := name + " is open, so it was skipped. Close it and scan again."
+		note := name + " is open, so it was skipped. Close it and check again."
 		if program == "msedge.exe" {
-			note = name + " is running, so it was skipped. Edge often keeps running after you close its window. To stop it, turn off \"Startup boost\" and \"Continue running background extensions\" in Edge's settings, close Edge and scan again."
+			note = name + " is running, so it was skipped. Edge often keeps running after you close its window. To stop it, turn off \"Startup boost\" and \"Continue running background extensions\" in Edge's settings, close Edge and check again."
 		}
 		return note
 	}

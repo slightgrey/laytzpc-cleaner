@@ -11,6 +11,7 @@ import (
 type fakeHost struct {
 	finished chan ScanFinished
 	copied   string
+	answer   string // what the user picks in a file or folder window
 }
 
 func (h *fakeHost) Emit(event string, data any) {
@@ -18,7 +19,8 @@ func (h *fakeHost) Emit(event string, data any) {
 		h.finished <- f
 	}
 }
-func (h *fakeHost) ChooseFolder(string) (string, error) { return "", nil }
+func (h *fakeHost) ChooseFolder(string) (string, error) { return h.answer, nil }
+func (h *fakeHost) ChooseFile(string) (string, error)   { return h.answer, nil }
 func (h *fakeHost) CopyText(text string) bool           { h.copied = text; return true }
 
 func scanned(t *testing.T, s *ScanService, h *fakeHost, root string) *ScanSummary {
@@ -44,7 +46,7 @@ func TestScanThroughTheService(t *testing.T) {
 	big := testutil.File(t, 4*testutil.Cluster, root, "sub", "big, & 'odd'.mp4")
 	testutil.File(t, 1, root, "small.txt")
 	h := &fakeHost{finished: make(chan ScanFinished, 1)}
-	s := NewScanService(h)
+	s := NewScanService(testCore(t, h).Core)
 	sum := scanned(t, s, h, root)
 	if sum.Files != 2 || sum.Folders != 2 || sum.Incomplete {
 		t.Fatalf("got %+v", sum)
@@ -78,7 +80,7 @@ func TestPagesAreLimited(t *testing.T) {
 		testutil.File(t, 0, root, strings.Repeat("x", 1+i/26)+string(rune('a'+i%26)))
 	}
 	h := &fakeHost{finished: make(chan ScanFinished, 1)}
-	s := NewScanService(h)
+	s := NewScanService(testCore(t, h).Core)
 	sum := scanned(t, s, h, root)
 	page, err := s.Files(sum.Scan, FileQuery{}, 0, 1<<30)
 	if err != nil || len(page.Rows) != maxPage || page.Total != maxPage+5 {
@@ -87,7 +89,7 @@ func TestPagesAreLimited(t *testing.T) {
 }
 
 func TestErrorsSayWhatToDo(t *testing.T) {
-	s := NewScanService(&fakeHost{})
+	s := NewScanService(testCore(t, &fakeHost{}).Core)
 	for path, want := range map[string]string{`\\server\share`: "Network drives", `C:\no-such-folder-here`: "isn't there"} {
 		if _, err := s.StartScan(path); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v", path, err)

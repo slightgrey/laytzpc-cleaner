@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Look = "primary" | "plain" | "danger";
 
@@ -81,5 +81,35 @@ export function Bar({ part, whole }: { part: number; whole: number }) {
     <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-line">
       <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
     </div>
+  );
+}
+
+/** The only two labels a category can have. */
+export function Label({ safe }: { safe: boolean }) {
+  return (
+    <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-semibold ${safe ? "bg-accent-soft text-accent" : "bg-warn-soft text-warn"}`}>
+      {safe ? "Safe" : "Review first"}
+    </span>
+  );
+}
+
+/** A question that must be answered first. Escape means Cancel. */
+export function Dialog({ title, children, actions, onCancel }: { title: string; children: ReactNode; actions: ReactNode; onCancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onCancel(); }} className="m-auto w-[34rem] max-w-[90vw] rounded-xl border border-line bg-surface p-6 text-ink shadow-xl backdrop:bg-black/40">
+      <h2 id={id} className="font-display text-lg font-semibold">{title}</h2>
+      <div className="mt-3 flex flex-col gap-3">{children}</div>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button autoFocus onClick={onCancel}>Cancel</Button>
+        {actions}
+      </div>
+    </dialog>
   );
 }

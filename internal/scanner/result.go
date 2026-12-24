@@ -61,20 +61,54 @@ func (r *Result) finish() {
 		next[p]++
 	}
 	for i := range r.dirs {
-		slices.SortFunc(r.kids[r.kidsAt[i]:r.kidsAt[i+1]], func(a, b int32) int {
-			return cmp.Or(cmp.Compare(r.dirs[b].disk, r.dirs[a].disk), compareNames(r.dirs[a].name, r.dirs[b].name))
-		})
+		r.sortKids(int32(i))
 	}
 }
 
 // TotalFiles returns how many files were found.
-func (r *Result) TotalFiles() int64 { return int64(len(r.files)) }
+func (r *Result) TotalFiles() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.dirs[0].files
+}
 
 // TotalFolders returns how many folders were found, including the root.
 func (r *Result) TotalFolders() int64 { return int64(len(r.dirs)) }
 
 // TotalOnDisk returns the space used by everything that was found.
-func (r *Result) TotalOnDisk() int64 { return r.dirs[0].disk }
+func (r *Result) TotalOnDisk() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.dirs[0].disk
+}
+
+// Forget takes a file that is no longer there out of the results.
+func (r *Result) Forget(id int32) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id < 0 || int(id) >= len(r.files) || r.files[id].flags&flagGone != 0 {
+		return
+	}
+	f := &r.files[id]
+	f.flags |= flagGone
+	r.hasLast = false
+	for dir := f.dir; ; dir = r.dirs[dir].parent {
+		r.dirs[dir].files--
+		if f.flags&flagRepeatLink == 0 {
+			r.dirs[dir].disk -= f.disk
+		}
+		r.sortKids(dir)
+		if dir == 0 {
+			return
+		}
+	}
+}
+
+func (r *Result) sortKids(dir int32) {
+	slices.SortFunc(r.kids[r.kidsAt[dir]:r.kidsAt[dir+1]], func(a, b int32) int {
+		return cmp.Or(cmp.Compare(r.dirs[b].disk, r.dirs[a].disk), compareNames(r.dirs[a].name, r.dirs[b].name))
+	})
+}
 
 // DirPath returns the full path of a folder.
 func (r *Result) DirPath(id int32) (string, bool) {
@@ -96,7 +130,9 @@ func (r *Result) DirPath(id int32) (string, bool) {
 
 // FilePath returns the full path of a file.
 func (r *Result) FilePath(id int32) (string, bool) {
-	if id < 0 || int(id) >= len(r.files) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id < 0 || int(id) >= len(r.files) || r.files[id].flags&flagGone != 0 {
 		return "", false
 	}
 	f := &r.files[id]
@@ -125,6 +161,16 @@ type Query struct {
 	Ascending     bool
 }
 
+// ByID returns one file.
+func (r *Result) ByID(id int32) (File, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id < 0 || int(id) >= len(r.files) || r.files[id].flags&flagGone != 0 {
+		return File{}, false
+	}
+	return r.file(id), true
+}
+
 // File is one row of a file list.
 type File struct {
 	ID         int32
@@ -148,7 +194,7 @@ func (r *Result) Files(q Query, offset, limit int) (page []File, total int, size
 		r.lastQuery, r.hasLast = q, true
 	}
 	ids, size := r.lastIDs, r.lastSize
-	r.mu.Unlock()
+	defer r.mu.Unlock()
 
 	start := min(max(offset, 0), len(ids))
 	end := min(start+max(limit, 0), len(ids))
@@ -185,7 +231,7 @@ func (r *Result) find(q Query, now time.Time) ([]int32, int64) {
 	var size int64
 	for i := range r.files {
 		f := &r.files[i]
-		if f.sortSize() < q.MinSize {
+		if f.flags&flagGone != 0 || f.sortSize() < q.MinSize {
 			continue
 		}
 		if q.Kind != "" && KindOf(f.name) != q.Kind {
@@ -266,6 +312,12 @@ type Folder struct {
 
 // Folder returns one folder. The root has ID 0.
 func (r *Result) Folder(id int32) (Folder, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.folder(id)
+}
+
+func (r *Result) folder(id int32) (Folder, bool) {
 	if id < 0 || int(id) >= len(r.dirs) {
 		return Folder{}, false
 	}
@@ -279,12 +331,14 @@ func (r *Result) Subfolders(id int32, offset, limit int) (page []Folder, total i
 	if id < 0 || int(id) >= len(r.dirs) {
 		return nil, 0
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	kids := r.kids[r.kidsAt[id]:r.kidsAt[id+1]]
 	start := min(max(offset, 0), len(kids))
 	end := min(start+max(limit, 0), len(kids))
 	page = make([]Folder, 0, end-start)
 	for _, kid := range kids[start:end] {
-		f, _ := r.Folder(kid)
+		f, _ := r.folder(kid)
 		page = append(page, f)
 	}
 	return page, len(kids)

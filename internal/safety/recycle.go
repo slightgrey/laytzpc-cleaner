@@ -76,6 +76,8 @@ func (d *Deleter) Look(path string) (Item, string) {
 			reason = SkipNotFile
 		case e.IsOnlineOnly():
 			reason = SkipOnline
+		case e.Attributes&windows.FILE_ATTRIBUTE_READONLY != 0:
+			reason = SkipReadOnly
 		}
 		return false
 	})
@@ -421,7 +423,7 @@ func EmptyBin(bin Bin, shown BinContents) Outcome {
 		return skipped("Windows couldn't read the Recycle Bin.")
 	}
 	if now != shown {
-		return skipped("The Recycle Bin changed after the preview. Check the new contents first.")
+		return skipped(fmt.Sprintf("The Recycle Bin changed after the preview and was not emptied. It now holds %d items (%.1f MB). Check again to continue.", now.Items, float64(now.Size)/(1<<20)))
 	}
 	if now.Items == 0 {
 		return skipped("The Recycle Bin is already empty.")

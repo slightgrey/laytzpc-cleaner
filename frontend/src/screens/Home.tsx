@@ -3,7 +3,7 @@ import { api, type Drive } from "../api";
 import { Bar, Button, Heading, Notice } from "../components/ui";
 import { errorText, formatSize } from "../lib/format";
 
-export function Home({ busy, onScan }: { busy: boolean; onScan: (path: string) => void }) {
+export function Home({ busy, onScan, onCleanUp }: { busy: boolean; onScan: (path: string) => void; onCleanUp: () => void }) {
   const [drives, setDrives] = useState<Drive[] | null>(null);
   const [removable, setRemovable] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +26,7 @@ export function Home({ busy, onScan }: { busy: boolean; onScan: (path: string) =
 
   return (
     <div className="flex flex-col gap-6 p-8">
-      <Heading title="What's using your disk space?" aside={<Button onClick={choose} disabled={busy}>Scan a folder…</Button>}>
+      <Heading title="What's using your disk space?" aside={<div className="flex gap-2"><Button onClick={choose} disabled={busy}>Scan a folder…</Button><Button onClick={onCleanUp}>Clean up</Button></div>}>
         Scan a drive to find its largest files and folders. Scanning only looks. It never changes or deletes anything.
       </Heading>
       {error && <Notice tone="danger" action={<Button onClick={() => { setError(""); load(); }}>Try again</Button>}>{error}</Notice>}

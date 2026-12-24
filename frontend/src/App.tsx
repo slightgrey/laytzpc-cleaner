@@ -3,13 +3,16 @@ import { api, type Info, type ScanProgress, type ScanSummary } from "./api";
 import { icons } from "./components/icons";
 import { Button, Notice } from "./components/ui";
 import { errorText, formatCount, formatDuration, formatSize } from "./lib/format";
+import { useCleanup } from "./lib/useCleanup";
 import { BigFiles, defaultQuery } from "./screens/BigFiles";
+import { CleanUp } from "./screens/CleanUp";
 import { Folders } from "./screens/Folders";
 import { Home } from "./screens/Home";
 import { Scanning } from "./screens/Scanning";
+import { Settings } from "./screens/Settings";
 import { Skipped } from "./screens/Skipped";
 
-type Screen = "home" | "files" | "folders" | "skipped";
+type Screen = "home" | "files" | "folders" | "skipped" | "cleanup" | "settings";
 
 export default function App() {
   const [info, setInfo] = useState<Info | null>(null);
@@ -20,6 +23,8 @@ export default function App() {
   const [summary, setSummary] = useState<ScanSummary | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(defaultQuery);
+  const [revision, setRevision] = useState(0); // goes up when files leave the results
+  const cleanup = useCleanup();
   const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -66,6 +71,8 @@ export default function App() {
         <NavItem icon={icons.home} on={screen === "home"} onClick={() => go("home")}>Home</NavItem>
         <NavItem icon={icons.files} on={screen === "files"} disabled={!summary} onClick={() => go("files")}>Big files</NavItem>
         <NavItem icon={icons.folders} on={screen === "folders"} disabled={!summary} onClick={() => go("folders")}>Folders</NavItem>
+        <NavItem icon={icons.clean} on={screen === "cleanup"} onClick={() => go("cleanup")}>Clean up</NavItem>
+        <NavItem icon={icons.settings} on={screen === "settings"} onClick={() => go("settings")}>Settings</NavItem>
         {summary && (
           <section aria-label="Last scan" className="mt-auto flex flex-col gap-0.5 px-3 pb-2 text-xs text-quiet">
             <p className="truncate font-semibold text-ink" title={summary.root}>{summary.root}</p>
@@ -96,13 +103,17 @@ export default function App() {
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {screen === "files" && summary ? (
-            <BigFiles key={summary.scan} summary={summary} query={query} onQuery={setQuery} />
+            <BigFiles key={summary.scan} summary={summary} revision={revision} query={query} onQuery={setQuery} onMoved={(next) => { setSummary(next); setRevision(revision + 1); }} />
           ) : screen === "folders" && summary ? (
-            <Folders key={summary.scan} summary={summary} />
+            <Folders key={`${summary.scan} ${revision}`} summary={summary} />
           ) : screen === "skipped" && summary ? (
             <Skipped summary={summary} />
+          ) : screen === "cleanup" ? (
+            <CleanUp cleanup={cleanup} />
+          ) : screen === "settings" ? (
+            <Settings />
           ) : (
-            <Home busy={scanning !== null} onScan={scan} />
+            <Home busy={scanning !== null} onScan={scan} onCleanUp={() => go("cleanup")} />
           )}
         </div>
       </main>

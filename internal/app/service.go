@@ -17,13 +17,15 @@ import (
 type Host interface {
 	Emit(event string, data any)
 	ChooseFolder(title string) (string, error)
+	ChooseFile(title string) (string, error)
 	CopyText(text string) bool
 }
 
 // Events sent to the UI.
 const (
-	EventScanProgress = "scan:progress"
-	EventScanFinished = "scan:finished"
+	EventScanProgress  = "scan:progress"
+	EventScanFinished  = "scan:finished"
+	EventCleanProgress = "clean:progress"
 )
 
 const (
@@ -33,6 +35,7 @@ const (
 
 // ScanService is what the UI can call to scan and look at results.
 type ScanService struct {
+	core *Core
 	host Host
 
 	mu     sync.Mutex
@@ -42,7 +45,7 @@ type ScanService struct {
 }
 
 // NewScanService creates the service.
-func NewScanService(host Host) *ScanService { return &ScanService{host: host} }
+func NewScanService(core *Core) *ScanService { return &ScanService{core: core, host: core.host} }
 
 // Info names the app.
 type Info struct {
@@ -219,6 +222,7 @@ type FileRow struct {
 	OnlineOnly bool   `json:"onlineOnly"`
 	Cloud      bool   `json:"cloud"`
 	RepeatLink bool   `json:"repeatLink"`
+	Blocked    string `json:"blocked"` // why this file can't be recycled, or ""
 }
 
 // FilePage is one page of files, with totals for every match.
@@ -238,12 +242,14 @@ func (s *ScanService) Files(scan int, q FileQuery, offset, limit int) (*FilePage
 		OlderThanDays: q.OlderThanDays, Search: q.Search, Sort: scanner.SortKey(q.Sort), Ascending: q.Ascending},
 		offset, min(limit, maxPage))
 	page := &FilePage{Rows: make([]FileRow, 0, len(files)), Total: total, SizeOnDisk: size}
+	blocked := s.core.blocked()
 	for _, f := range files {
 		row := FileRow{ID: f.ID, Name: f.Name, Folder: f.Folder, Kind: string(f.Kind), Size: f.Size,
 			SizeOnDisk: f.SizeOnDisk, OnlineOnly: f.OnlineOnly, Cloud: f.Cloud, RepeatLink: f.RepeatLink}
 		if !f.Modified.IsZero() {
 			row.Modified = f.Modified.UnixMilli()
 		}
+		row.Blocked = blocked(f)
 		page.Rows = append(page.Rows, row)
 	}
 	return page, nil
