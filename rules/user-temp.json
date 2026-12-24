@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "user-temp",
+  "category": "user-temp",
+  "name": "Temporary files",
+  "description": "Leftover files from apps. Apps recreate what they need.",
+  "locations": [{ "basePath": "%TEMP%", "include": ["**/*"], "exclude": [] }],
+  "minAgeHours": 24,
+  "risk": "safe",
+  "requiresAdmin": false,
+  "defaultEnabled": true,
+  "skipIfRunning": []
+}

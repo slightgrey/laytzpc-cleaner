@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "thumbnails",
+  "category": "display-caches",
+  "name": "Thumbnails",
+  "description": "Small previews of your pictures and videos. Windows makes them again when you open a folder.",
+  "locations": [{ "basePath": "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer", "include": ["thumbcache_*.db"], "exclude": [] }],
+  "minAgeHours": 0,
+  "risk": "safe",
+  "requiresAdmin": false,
+  "defaultEnabled": true,
+  "skipIfRunning": []
+}

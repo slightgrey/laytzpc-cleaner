@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "directx-shaders",
+  "category": "display-caches",
+  "name": "DirectX shader cache",
+  "description": "Prepared graphics data for games and apps. It is made again when needed, so the next start may be slower.",
+  "locations": [{ "basePath": "%LOCALAPPDATA%\\D3DSCache", "include": ["**/*"], "exclude": [] }],
+  "minAgeHours": 0,
+  "risk": "safe",
+  "requiresAdmin": false,
+  "defaultEnabled": true,
+  "skipIfRunning": []
+}

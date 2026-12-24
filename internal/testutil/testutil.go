@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -180,3 +181,33 @@ func SizeOnDisk(t testing.TB, path string) int64 {
 }
 
 var procGetCompressedFileSize = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetCompressedFileSizeW")
+
+// ClearReadOnly removes the read-only mark so that the test folder can be removed.
+func ClearReadOnly(t testing.TB, path string) {
+	t.Helper()
+	if err := os.Chmod(inside(t, path), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Age sets a file's or folder's created and modified dates to some hours ago.
+func Age(t testing.TB, path string, created, modified int) {
+	t.Helper()
+	name, err := windows.UTF16PtrFromString(inside(t, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateFile(name, windows.FILE_WRITE_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil,
+		windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer windows.CloseHandle(h)
+	ago := func(hours int) *windows.Filetime {
+		ft := windows.NsecToFiletime(time.Now().Add(-time.Duration(hours) * time.Hour).UnixNano())
+		return &ft
+	}
+	if err := windows.SetFileTime(h, ago(created), nil, ago(modified)); err != nil {
+		t.Fatal(err)
+	}
+}

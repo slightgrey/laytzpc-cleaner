@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "crash-dumps",
+  "category": "crash-reports",
+  "name": "Crash dumps and error reports",
+  "description": "Records of apps that crashed. They only help the people who make those apps find the cause.",
+  "locations": [
+    { "basePath": "%LOCALAPPDATA%\\CrashDumps", "include": ["**/*"], "exclude": [] },
+    { "basePath": "%LOCALAPPDATA%\\Microsoft\\Windows\\WER", "include": ["ReportArchive/**/*", "ReportQueue/**/*"], "exclude": [] }
+  ],
+  "minAgeHours": 0,
+  "risk": "safe",
+  "requiresAdmin": false,
+  "defaultEnabled": true,
+  "skipIfRunning": []
+}

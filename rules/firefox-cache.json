@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "firefox-cache",
+  "category": "browser-caches",
+  "name": "Mozilla Firefox",
+  "description": "Copies of website files kept to load pages faster. Bookmarks, passwords, history and sign-ins are not touched.",
+  "locations": [{ "basePath": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles", "include": ["*/cache2/**/*", "*/startupCache/**/*"], "exclude": [] }],
+  "minAgeHours": 0,
+  "risk": "safe",
+  "requiresAdmin": false,
+  "defaultEnabled": false,
+  "skipIfRunning": ["firefox.exe"]
+}

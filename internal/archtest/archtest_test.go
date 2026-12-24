@@ -16,6 +16,7 @@ const root = "../.."
 var allowed = []string{
 	"internal/testutil/", // only tests may import it; see below
 	"internal/archtest/", // this check itself
+	"internal/safety/",   // the only place that may delete
 }
 
 func goFiles(t *testing.T) []string {
