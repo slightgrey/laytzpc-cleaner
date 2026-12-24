@@ -1,0 +1,73 @@
+version: '3'
+
+vars:
+  APP_NAME: laytzpc-cleaner
+  BIN_DIR: bin
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+
+tasks:
+  check:
+    summary: Runs every automated check
+    deps: [check:go, check:frontend]
+
+  check:go:
+    cmds:
+      - go vet ./internal/...
+      - go test ./internal/...
+
+  check:frontend:
+    deps: [install, bindings]
+    dir: frontend
+    cmds:
+      - npm run typecheck -s
+      - npm test -s
+
+  install:
+    run: once
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci --no-fund --no-audit
+
+  bindings:
+    summary: Generates the TypeScript code that calls Go
+    run: once
+    sources: ['internal/**/*.go', main.go, go.mod]
+    generates: ['frontend/bindings/**/*']
+    cmds:
+      - wails3 generate bindings -clean=true -ts -i
+
+  frontend:
+    run: once
+    deps: [install, bindings]
+    dir: frontend
+    sources: ['src/**/*', 'bindings/**/*', index.html, package.json, vite.config.ts, tsconfig.json]
+    generates: ['dist/**/*']
+    cmds:
+      - npm run build -s
+
+  build:
+    summary: Builds the app into bin
+    deps: [frontend]
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+      - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+
+  run:
+    summary: Builds and runs the app
+    deps: [build]
+    cmds:
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
+
+  build:uitest:
+    summary: Builds a copy that automated UI tests can control. Never release it.
+    deps: [frontend]
+    cmds:
+      - go build -tags production,uitest -buildvcs=false -ldflags="-H windowsgui" -o "{{.BIN_DIR}}/uitest.exe"
+    env:
+      CGO_ENABLED: '0'

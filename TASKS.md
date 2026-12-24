@@ -36,48 +36,50 @@ Based on [PRD.md](PRD.md). If the two disagree, the PRD wins. `§` numbers refer
 No deletion code at all in this phase.
 
 ### Foundation
-- [ ] **1.1 Scaffold the app** with Wails, React, TypeScript and Tailwind CSS, using the folders in §3. Keep the app name in one constant.
+- [x] **1.1 Scaffold the app** with Wails, React, TypeScript and Tailwind CSS, using the folders in §3. Keep the app name in one constant.
   - Check: the app builds and opens a window with the correct name.
-- [ ] **1.2 Set up tests and automated checks.** Go tests, Vitest, a check that the engine imports no Wails or UI code, and a check that fails if deletion code exists outside tests.
+- [x] **1.2 Set up tests and automated checks.** Go tests, Vitest, a check that the engine imports no Wails or UI code, and a check that fails if deletion code exists outside tests.
   - Check: one command runs everything. Adding a deletion call or a Wails import to the engine on purpose makes it fail.
-- [ ] **1.3 Build test fixture helpers** that create temporary folders with known sizes, junctions, symlinks, hard links, long paths, Unicode names and an access-denied folder.
+- [x] **1.3 Build test fixture helpers** that create temporary folders with known sizes, junctions, symlinks, hard links, long paths, Unicode names and an access-denied folder.
   - Check: the helpers clean up after themselves and never write outside the test's temporary folder.
 
 ### Scanner engine
-- [ ] **1.4 List drives** with type, used space and free space. Mark each as fixed, removable or network.
+- [x] **1.4 List drives** with type, used space and free space. Mark each as fixed, removable or network.
   - Check: fixed drives are offered by default, removable drives only on request, and network drives are refused.
-- [ ] **1.5 Read folder listings** through `/internal/winapi`: length, size on disk, dates, attributes, file ID and link type, without opening each file.
+- [x] **1.5 Read folder listings** through `/internal/winapi`: length, size on disk, dates, attributes, file ID and link type, without opening each file.
   - Check: works with paths over 260 characters and Unicode names.
-- [ ] **1.6 Handle links and cloud files.** Don't follow symlinks, junctions or mount points. List cloud files from their listing details only. *(rules 5, 8)*
+- [x] **1.6 Handle links and cloud files.** Don't follow symlinks, junctions or mount points. List cloud files from their listing details only. *(rules 5, 8)*
   - Check: a junction loop ends. A simulated online-only file is listed, counts as zero on disk and is never opened.
-- [ ] **1.7 Scan a whole folder tree** in parallel, adding up size on disk and counting hard-linked files once.
+- [x] **1.7 Scan a whole folder tree** in parallel, adding up size on disk and counting hard-linked files once.
   - Check: totals match the fixture exactly, including its hard-linked files.
-- [ ] **1.8 Record unreadable folders** and carry on.
+- [x] **1.8 Record unreadable folders** and carry on.
   - Check: an access-denied folder appears in the error list and the scan finishes.
-- [ ] **1.9 Add progress and cancel.** Report files scanned, total size and current folder. Cancelling keeps partial results.
+- [x] **1.9 Add progress and cancel.** Report files scanned, total size and current folder. Cancelling keeps partial results.
   - Check: cancel responds within 1 second, and the results are marked incomplete.
-- [ ] **1.10 Add result queries:** sorting, filters (minimum size, type, age, name) and paging, without scanning again.
+- [x] **1.10 Add result queries:** sorting, filters (minimum size, type, age, name) and paging, without scanning again.
   - Check: each filter works alone and combined, with a default minimum of 100 MB.
 
 ### User interface
-- [ ] **1.11 Connect the engine to the UI** with a thin Wails layer for scan, cancel, progress and result pages.
+- [x] **1.11 Connect the engine to the UI** with a thin Wails layer for scan, cancel, progress and result pages.
   - Check: the UI never receives the full file list at once.
-- [ ] **1.12 Home screen:** drives with used and free space, a folder picker and "Scan". Don't show "Clean up" yet.
-- [ ] **1.13 Scan progress view** with a Cancel button and the "Incomplete scan" label.
-- [ ] **1.14 Big Files screen:** virtualized, sortable table with filters. Show size on disk, plus the file's length when they differ noticeably. Label online-only files.
-- [ ] **1.15 Folders screen:** expandable tree sorted by size.
-- [ ] **1.16 File actions:** open in File Explorer and copy path.
+- [x] **1.12 Home screen:** drives with used and free space, a folder picker and "Scan". Don't show "Clean up" yet.
+- [x] **1.13 Scan progress view** with a Cancel button and the "Incomplete scan" label.
+- [x] **1.14 Big Files screen:** virtualized, sortable table with filters. Show size on disk, plus the file's length when they differ noticeably. Label online-only files.
+- [x] **1.15 Folders screen:** expandable tree sorted by size.
+- [x] **1.16 File actions:** open in File Explorer and copy path.
   - Check: both work with spaces, commas, `&` and Unicode in the path.
-- [ ] **1.17 Unreadable folders list,** in plain language.
-- [ ] **1.18 Allow only one running copy.**
+- [x] **1.17 Unreadable folders list,** in plain language.
+- [x] **1.18 Allow only one running copy.**
   - Check: opening the app again brings the existing window forward.
 
 ### Phase 1 gate
 - [ ] **1.19 Measure performance** with 500,000+ files on an SSD, antivirus on: once after a restart and once repeated. Targets are under 60 seconds and under 500 MB.
   - Check: the real results, file count and PC are reported, even if a target is missed.
+  - Status: repeat scans measured, see [results](docs/phase-1-results.md). The scan after a restart is still to do.
 - [ ] **1.20 Try it on real folders** (scan only), including OneDrive.
   - Check: the UI stays responsive, and OneDrive downloads nothing.
-- [ ] **1.21 Go through every Phase 1 "Done when" item** in §4, show the results and **stop for approval**.
+  - Status: real drives done. OneDrive still needs a check on a PC with online-only files.
+- [x] **1.21 Go through every Phase 1 "Done when" item** in §4, show the results and **stop for approval**.
 
 ---
 
