@@ -14,9 +14,10 @@ const root = "../.."
 
 // Folders that may contain forbidden calls. Tests are always allowed.
 var allowed = []string{
-	"internal/testutil/", // only tests may import it; see below
-	"internal/archtest/", // this check itself
-	"internal/safety/",   // the only place that may delete
+	"internal/testutil/",        // only tests may import it; see below
+	"internal/archtest/",        // this check itself
+	"internal/safety/",          // the only place that may delete
+	"internal/helper/launch.go", // starts the admin helper, and nothing else
 }
 
 func goFiles(t *testing.T) []string {

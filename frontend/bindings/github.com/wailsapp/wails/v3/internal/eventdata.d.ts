@@ -12,6 +12,7 @@ import type * as app$0 from "../../../../../laytzpc-cleaner/internal/app/models.
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "clean:admin-ended": boolean;
             "clean:progress": app$0.CleanProgress;
             "scan:finished": app$0.ScanFinished;
             "scan:progress": app$0.ScanProgress;

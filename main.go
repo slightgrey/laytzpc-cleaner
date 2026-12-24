@@ -19,7 +19,7 @@ var assets embed.FS
 
 func main() {
 	var window *application.WebviewWindow
-	core := app.NewCore(hooks.host, app.Parts{DataFolder: dataFolder(), Recycler: hooks.recycler, Bin: hooks.bin})
+	core := app.NewCore(hooks.host, app.Parts{DataFolder: dataFolder(), Recycler: hooks.recycler, Bin: hooks.bin, Helper: hooks.helper})
 	core.DeleteOldLogs()
 	scans := app.NewScanService(core)
 	a := application.New(application.Options{

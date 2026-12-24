@@ -1,12 +1,16 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"laytzpc-cleaner/internal/helper"
 	"laytzpc-cleaner/internal/safety"
 	"laytzpc-cleaner/internal/testutil"
 )
@@ -38,8 +42,10 @@ func (b *pretendBin) Empty(string) error { b.emptied++; return nil }
 
 type core struct {
 	*Core
-	home string
-	bin  *pretendBin
+	home    string
+	bin     *pretendBin
+	prompts *int  // how often the admin prompt was shown
+	decline *bool // whether the user says no to it
 }
 
 // testCore is the whole app with its environment inside a temporary folder.
@@ -50,7 +56,23 @@ func testCore(t *testing.T, h *fakeHost) *core {
 	t.Setenv("LOCALAPPDATA", local)
 	t.Setenv("TEMP", testutil.Folder(t, local, "Temp"))
 	bin := &pretendBin{folder: testutil.Folder(t, home, "Bin")}
-	return &core{NewCore(h, Parts{DataFolder: filepath.Join(local, "LaytzPC Cleaner"), Recycler: bin, Bin: bin}), home, bin}
+	prompts, decline := 0, false
+	start := func() (*helper.Client, error) {
+		if prompts++; decline {
+			return nil, helper.ErrDeclined
+		}
+		engine, err := helper.NewEngine(func() (string, error) { return filepath.Join(home, "Windows"), nil }, nil)
+		if err != nil {
+			return nil, err
+		}
+		app, other := net.Pipe()
+		go helper.Serve(context.Background(), other, engine, time.Minute)
+		client := helper.NewClient(app)
+		t.Cleanup(client.Close)
+		return client, nil
+	}
+	parts := Parts{DataFolder: filepath.Join(local, "LaytzPC Cleaner"), Recycler: bin, Bin: bin, Helper: start}
+	return &core{NewCore(h, parts), home, bin, &prompts, &decline}
 }
 
 func (c *core) old(t *testing.T, parts ...string) string {
@@ -66,7 +88,7 @@ func TestCleanThroughTheService(t *testing.T) {
 	c.old(t, "Google", "Chrome", "User Data", "Default", "Cache", "f_1")
 	s := NewCleanService(c.Core)
 	cats, err := s.Categories()
-	if err != nil || len(cats) != 5 {
+	if err != nil || len(cats) != 7 {
 		t.Fatalf("got %+v, %v", cats, err)
 	}
 	p, err := s.Check()
@@ -242,4 +264,73 @@ func TestSyncedFilesGetAWarning(t *testing.T) {
 			t.Errorf("wrong answer for %s", f.Path)
 		}
 	}
+}
+
+func TestAdminCategories(t *testing.T) {
+	c := testCore(t, &fakeHost{})
+	a := testutil.File(t, cl, c.home, "Windows", "Temp", "a.tmp")
+	testutil.Age(t, a, 100, 100)
+	b := testutil.File(t, 2*cl, c.home, "Windows", "SoftwareDistribution", "Download", "b.cab")
+	user := c.old(t, "Temp", "u.tmp")
+	s := NewCleanService(c.Core)
+	for _, cat := range mustCategories(t, s) {
+		if cat.Admin && cat.DefaultEnabled {
+			t.Errorf("%s should be off by default", cat.ID)
+		}
+	}
+	*c.decline = true
+	if _, err := s.CheckAdmin(); err != errDeclined {
+		t.Fatalf("got %v", err)
+	}
+	*c.decline = false
+	mine, err := s.Check() // the rest still works
+	if err != nil || mine.Found[0].Files != 1 {
+		t.Fatalf("got %+v, %v", mine, err)
+	}
+	p, err := s.CheckAdmin()
+	if err != nil || len(p.Found) != 2 || p.Number == mine.Number {
+		t.Fatalf("got %+v, %v", p, err)
+	}
+	if p, err = s.CheckAdmin(); err != nil || *c.prompts != 2 {
+		t.Fatalf("checking again must not ask again: %d prompts, %v", *c.prompts, err)
+	}
+	page, err := s.Files(p.Number, "windows-update", 0, 10)
+	if err != nil || page.Rows[0] != (PathRow{Path: b, Size: 2 * cl}) {
+		t.Fatalf("got %+v, %v", page, err)
+	}
+	r, err := s.Clean(p.Number, []string{"windows-temp", "windows-update"}, false)
+	if err != nil || r.Freed != 3*cl || r.Problem != "" {
+		t.Fatalf("got %+v, %v", r, err)
+	}
+	if testutil.Exists(a) || testutil.Exists(b) || !testutil.Exists(user) {
+		t.Fatal("only the admin files should be gone")
+	}
+	if _, err := s.Clean(p.Number, []string{"windows-temp"}, false); err == nil {
+		t.Fatal("a preview works only once")
+	}
+	if r, err := s.Clean(mine.Number, []string{"user-temp"}, false); err != nil || r.Freed != cl {
+		t.Fatalf("the other preview should still work: %+v, %v", r, err)
+	}
+	files, _ := filepath.Glob(filepath.Join(c.home, "Local", "LaytzPC Cleaner", "logs", "*.jsonl"))
+	log, err := os.ReadFile(files[0])
+	if err != nil || !strings.Contains(string(log), "b.cab") || !strings.Contains(string(log), `"category":"windows-temp"`) {
+		t.Fatalf("the app should log what the helper did: %s, %v", log, err)
+	}
+	// The helper has closed, so the next check asks again.
+	if _, err := s.CheckAdmin(); err != nil || *c.prompts != 3 {
+		t.Fatalf("%d prompts, %v", *c.prompts, err)
+	}
+	s.EndAdmin()
+	if _, err := s.CheckAdmin(); err != nil || *c.prompts != 4 {
+		t.Fatalf("%d prompts, %v", *c.prompts, err)
+	}
+}
+
+func mustCategories(t *testing.T, s *CleanService) []Category {
+	t.Helper()
+	list, err := s.Categories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return list
 }

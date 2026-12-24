@@ -19,6 +19,11 @@ function result<T>(value: T | null): T {
   return value;
 }
 
+function preview(value: models.Preview | null): Preview {
+  const p = result(value);
+  return { number: p.number, found: (p.found ?? []).map((f) => ({ ...f, notes: f.notes ?? [], bins: f.bins ?? [] })) };
+}
+
 const preferences = (p: models.Preferences): Preferences => ({ ...p, excludes: p.excludes ?? [] });
 
 export interface FilePage extends Page<models.FileRow> {
@@ -45,10 +50,9 @@ export const api = {
   showInExplorer: (item: models.Item) => ScanService.ShowInExplorer(item),
   copyPath: (item: models.Item) => ScanService.CopyPath(item),
   categories: async () => (await CleanService.Categories()) ?? [],
-  check: async (): Promise<Preview> => {
-    const p = result(await CleanService.Check());
-    return { number: p.number, found: (p.found ?? []).map((f) => ({ ...f, notes: f.notes ?? [], bins: f.bins ?? [] })) };
-  },
+  check: async () => preview(await CleanService.Check()),
+  checkAdmin: async () => preview(await CleanService.CheckAdmin()),
+  endAdmin: () => CleanService.EndAdmin(),
   previewFiles: async (preview: number, category: string, offset: number, limit: number) =>
     page(await CleanService.Files(preview, category, offset, limit)),
   clean: async (preview: number, categories: string[], emptyBin: boolean): Promise<CleanResults> => {
@@ -71,6 +75,7 @@ export const api = {
   include: async (path: string) => preferences(await SettingsService.Include(path)),
   resetPreferences: async () => preferences(await SettingsService.Reset()),
   onCleanProgress: (fn: (progress: models.CleanProgress) => void) => Events.On("clean:progress", (e) => fn(e.data as models.CleanProgress)),
+  onAdminEnded: (fn: () => void) => Events.On("clean:admin-ended", () => fn()),
   onScanProgress: (fn: (progress: models.ScanProgress) => void) => Events.On("scan:progress", (e) => fn(e.data as models.ScanProgress)),
   onScanFinished: (fn: (finished: models.ScanFinished) => void) => Events.On("scan:finished", (e) => fn(e.data as models.ScanFinished)),
 };

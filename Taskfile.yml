@@ -12,7 +12,7 @@ tasks:
 
   check:go:
     cmds:
-      - go vet ./internal/...
+      - go vet ./internal/... ./cmd/...
       - go test ./internal/...
 
   check:frontend:
@@ -47,9 +47,19 @@ tasks:
     cmds:
       - npm run build -s
 
+  helper:
+    summary: Builds the admin helper, which must sit next to the app
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/helper.exe.manifest -info build/windows/helper.json -out cmd/helper/helper_windows_amd64.syso
+      - go build -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "{{.BIN_DIR}}/{{.APP_NAME}}-helper.exe" ./cmd/helper
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+
   build:
-    summary: Builds the app into bin
-    deps: [frontend]
+    summary: Builds the app and its helper into bin
+    deps: [frontend, helper]
     cmds:
       - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
       - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui" -o "{{.BIN_DIR}}/{{.APP_NAME}}.exe"

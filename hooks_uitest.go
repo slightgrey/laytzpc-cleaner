@@ -3,12 +3,15 @@
 package main
 
 import (
+	"context"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"laytzpc-cleaner/internal/app"
+	"laytzpc-cleaner/internal/helper"
 	"laytzpc-cleaner/internal/safety"
 )
 
@@ -27,6 +30,7 @@ func init() {
 	hooks.host = testHost{}
 	bin := safety.SandboxBin(filepath.Join(sandbox, "Bin"), sandbox)
 	hooks.recycler, hooks.bin = bin, bin
+	hooks.helper = func() (*helper.Client, error) { return pretendAdmin(sandbox) }
 	hooks.browserArgs = []string{"--remote-debugging-port=" + os.Getenv("LAYTZPC_UITEST_PORT")}
 }
 
@@ -39,3 +43,19 @@ func answer() (string, error) {
 
 func (testHost) ChooseFolder(string) (string, error) { return answer() }
 func (testHost) ChooseFile(string) (string, error)   { return answer() }
+
+// pretendAdmin runs the helper inside this process, as a standard user, on a
+// pretend Windows folder. The prompt counts as declined if there is a file
+// named "decline".
+func pretendAdmin(sandbox string) (*helper.Client, error) {
+	if _, err := os.Stat(filepath.Join(sandbox, "decline")); err == nil {
+		return nil, helper.ErrDeclined
+	}
+	engine, err := helper.NewEngine(func() (string, error) { return filepath.Join(sandbox, "Windows"), nil }, nil)
+	if err != nil {
+		return nil, err
+	}
+	app, other := net.Pipe()
+	go helper.Serve(context.Background(), other, engine, helper.IdleLimit)
+	return helper.NewClient(app), nil
+}

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "windows-temp",
+  "category": "windows-temp",
+  "name": "Windows temporary files",
+  "description": "Leftover files from Windows and installers.",
+  "locations": [{ "basePath": "{Windows}\\Temp", "include": ["**/*"], "exclude": [] }],
+  "minAgeHours": 24,
+  "risk": "safe",
+  "requiresAdmin": true,
+  "defaultEnabled": false,
+  "skipIfRunning": []
+}

@@ -47,7 +47,9 @@ function amount(category: Category, finding: Finding) {
 }
 
 function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void }) {
-  const { stage, categories, found, chosen, choose, selection, check } = cleanup;
+  const { stage, categories, found, selection, check, checkAdmin, adminError } = cleanup;
+  const admin = categories.filter((c) => c.admin);
+  const checked = admin.some((c) => found.has(c.id));
   const total = selection.size + (selection.bin?.size ?? 0);
   return (
     <>
@@ -55,29 +57,22 @@ function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void
         Choose what to clean. You'll see every file before anything is deleted.
       </Heading>
       {stage === "checking" && <Working cleanup={cleanup} title="Checking what can be cleaned" done="found" />}
-      <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
-        {categories.map((c) => {
-          const finding = found.get(c.id);
-          const empty = finding?.files === 0;
-          return (
-            <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 px-5 py-4">
-              <input id={`choose-${c.id}`} type="checkbox" className="mt-0.5 size-4 accent-accent" checked={chosen.has(c.id) && !empty} disabled={empty} onChange={(e) => choose(c.id, e.target.checked)} aria-describedby={`about-${c.id}`} />
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <label htmlFor={`choose-${c.id}`} className="font-semibold">{c.name}</label>
-                  <Label safe={c.safe} />
-                </div>
-                <p id={`about-${c.id}`} className="mt-1 max-w-[75ch] text-quiet">{c.description}</p>
-                {finding?.notes.map((note) => <p key={note} className="mt-2 max-w-[75ch] rounded bg-raised px-3 py-2">{note}</p>)}
-              </div>
-              <p className="min-w-28 text-right tabular-nums">
-                {finding && !empty && <strong className="block font-display text-base font-semibold">{formatSize(finding.size)}</strong>}
-                <span className="text-quiet">{finding ? amount(c, finding) : stage === "checking" ? "Checking…" : "Not checked"}</span>
+      <CategoryList cleanup={cleanup} categories={categories.filter((c) => !c.admin)} />
+      {admin.length > 0 && (
+        <section aria-labelledby="admin" className="flex flex-col gap-3">
+          <div className="flex items-end justify-between gap-6">
+            <div>
+              <h2 id="admin" className="text-base font-semibold">Files that belong to Windows</h2>
+              <p className="mt-1 max-w-[70ch] text-quiet">
+                {checked ? "You gave admin permission. It ends after this cleanup, or after 10 minutes without use." : "These need admin permission to check. Windows asks you once, for checking and cleaning."}
               </p>
-            </li>
-          );
-        })}
-      </ul>
+            </div>
+            <Button onClick={checkAdmin} disabled={stage !== "ready"}>{checked ? "Check these again" : "Give permission and check"}</Button>
+          </div>
+          {adminError && <Notice tone="warn">{adminError}</Notice>}
+          <CategoryList cleanup={cleanup} categories={admin} />
+        </section>
+      )}
       <Footer>
         <p role="status" className="tabular-nums">
           {stage !== "ready" ? "" : selection.categories.length ? <><strong className="font-semibold">{formatSize(total)}</strong> selected</> : "Nothing selected"}
@@ -85,6 +80,36 @@ function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void
         <Button look="primary" disabled={stage !== "ready" || selection.categories.length === 0} onClick={onPreview}>Preview files</Button>
       </Footer>
     </>
+  );
+}
+
+function CategoryList({ cleanup, categories }: { cleanup: Cleanup; categories: Category[] }) {
+  const { stage, found, chosen, choose } = cleanup;
+  return (
+    <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
+      {categories.map((c) => {
+        const finding = found.get(c.id);
+        const empty = finding?.files === 0;
+        const off = empty || (c.admin && !finding);
+        return (
+          <li key={c.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 px-5 py-4">
+            <input id={`choose-${c.id}`} type="checkbox" className="mt-0.5 size-4 accent-accent" checked={chosen.has(c.id) && !off} disabled={off} onChange={(e) => choose(c.id, e.target.checked)} aria-describedby={`about-${c.id}`} />
+            <div>
+              <div className="flex items-center gap-2.5">
+                <label htmlFor={`choose-${c.id}`} className="font-semibold">{c.name}</label>
+                <Label safe={c.safe} />
+              </div>
+              <p id={`about-${c.id}`} className="mt-1 max-w-[75ch] text-quiet">{c.description}</p>
+              {finding?.notes.map((note) => <p key={note} className="mt-2 max-w-[75ch] rounded bg-raised px-3 py-2">{note}</p>)}
+            </div>
+            <p className="w-32 text-right tabular-nums">
+              {finding && !empty && <strong className="block font-display text-base font-semibold">{formatSize(finding.size)}</strong>}
+              <span className="text-quiet">{finding ? amount(c, finding) : c.admin ? "Needs admin permission to check" : stage === "checking" ? "Checking…" : "Not checked"}</span>
+            </p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

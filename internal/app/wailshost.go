@@ -6,6 +6,7 @@ func init() {
 	application.RegisterEvent[ScanProgress](EventScanProgress)
 	application.RegisterEvent[ScanFinished](EventScanFinished)
 	application.RegisterEvent[CleanProgress](EventCleanProgress)
+	application.RegisterEvent[bool](EventAdminEnded)
 }
 
 // WailsHost connects the services to the running desktop app.

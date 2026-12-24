@@ -40,6 +40,19 @@ type Entry struct {
 	Reason   string    `json:"reason,omitempty"`
 }
 
+// Journal is where a cleanup is recorded. The admin helper has one that sends
+// every line to the app.
+type Journal interface {
+	Start() (Record, error) // if it fails, the cleanup must not run
+	Note(category, reason string) error
+}
+
+// Record is one cleanup in a journal.
+type Record interface {
+	Write(Entry) error
+	Close(cancelled bool) error
+}
+
 // Log writes to one file per day in a folder.
 type Log struct{ folder string }
 
@@ -61,7 +74,7 @@ type Session struct {
 }
 
 // Start opens the log for one cleanup. If it fails, the cleanup must not run.
-func (l *Log) Start() (*Session, error) {
+func (l *Log) Start() (Record, error) {
 	now := time.Now()
 	f, err := l.open(now)
 	if err != nil {

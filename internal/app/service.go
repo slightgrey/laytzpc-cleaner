@@ -26,6 +26,7 @@ const (
 	EventScanProgress  = "scan:progress"
 	EventScanFinished  = "scan:finished"
 	EventCleanProgress = "clean:progress"
+	EventAdminEnded    = "clean:admin-ended"
 )
 
 const (

@@ -18,14 +18,18 @@ type CleanService struct {
 	core *Core
 
 	mu      sync.Mutex
-	number  int
-	preview *cleaner.Preview // the preview with that number
-	results *cleaner.Results
+	number  int              // the newest preview, from here or from the helper
+	user    int              // the number of preview
+	preview *cleaner.Preview // or nil
+	admin   admin
+	skipped map[int]map[string][]cleaner.Skipped // by preview and category
 	cancel  context.CancelFunc
 }
 
 // NewCleanService creates the service.
-func NewCleanService(core *Core) *CleanService { return &CleanService{core: core} }
+func NewCleanService(core *Core) *CleanService {
+	return &CleanService{core: core, skipped: map[int]map[string][]cleaner.Skipped{}}
+}
 
 // Category is one card on the Clean Up screen.
 type Category struct {
@@ -50,6 +54,11 @@ func (s *CleanService) Categories() ([]Category, error) {
 	list := []Category{}
 	for _, c := range s.core.engine.Categories() {
 		list = append(list, category(c))
+	}
+	if s.core.startHelper != nil {
+		for _, c := range s.core.adminCategories {
+			list = append(list, category(c))
+		}
 	}
 	return list, nil
 }
@@ -146,7 +155,7 @@ func (s *CleanService) Check() (*Preview, error) {
 	ctx, end := s.begin()
 	defer end()
 	s.mu.Lock()
-	s.preview, s.results = nil, nil
+	s.preview = nil
 	s.mu.Unlock()
 
 	var ids []string
@@ -163,7 +172,7 @@ func (s *CleanService) Check() (*Preview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.number++
-	s.preview = p
+	s.user, s.preview = s.number, p
 	return &Preview{Number: s.number, Found: found(p)}, nil
 }
 
@@ -182,7 +191,7 @@ func found(p *cleaner.Preview) []Found {
 func (s *CleanService) previewOf(number int) (*cleaner.Preview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.preview == nil || number != s.number {
+	if s.preview == nil || number != s.user {
 		return nil, errOldPreview
 	}
 	return s.preview, nil
@@ -203,6 +212,9 @@ type PathPage struct {
 
 // Files returns one page of the files that a preview lists for a category.
 func (s *CleanService) Files(number int, category string, offset, limit int) (*PathPage, error) {
+	if s.isAdmin(number) {
+		return s.adminFiles(category, offset, limit)
+	}
 	p, err := s.previewOf(number)
 	if err != nil {
 		return nil, err
@@ -239,6 +251,9 @@ type Results struct {
 // the user's confirmation. The Recycle Bin has one of its own, because it holds
 // files that the user deleted themselves.
 func (s *CleanService) Clean(number int, categories []string, emptyBin bool) (*Results, error) {
+	if s.isAdmin(number) {
+		return s.cleanAdmin(number, categories)
+	}
 	p, err := s.previewOf(number)
 	if err != nil {
 		return nil, err
@@ -266,7 +281,11 @@ func (s *CleanService) Clean(number int, categories []string, emptyBin bool) (*R
 	if err != nil {
 		return nil, cleanError(err)
 	}
-	s.results = r
+	skipped := map[string][]cleaner.Skipped{}
+	for _, c := range r.Reports {
+		skipped[c.Category.ID] = c.Skipped
+	}
+	s.skipped[number] = skipped
 	return results(number, r), nil
 }
 
@@ -278,18 +297,14 @@ func results(number int, r *cleaner.Results) *Results {
 	return out
 }
 
-// Skipped returns one page of the items that the last cleanup left in place.
+// Skipped returns one page of the items that a cleanup left in place.
 func (s *CleanService) Skipped(number int, category string, offset, limit int) (*PathPage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.results == nil || number != s.number {
+	all, ok := s.skipped[number][category]
+	if !ok {
 		return nil, errOldPreview
 	}
-	i := slices.IndexFunc(s.results.Reports, func(r *cleaner.Report) bool { return r.Category.ID == category })
-	if i < 0 {
-		return nil, errOldPreview
-	}
-	all := s.results.Reports[i].Skipped
 	start := min(max(offset, 0), len(all))
 	page := &PathPage{Rows: []PathRow{}, Total: len(all)}
 	for _, item := range all[start:min(start+max(min(limit, maxPage), 0), len(all))] {

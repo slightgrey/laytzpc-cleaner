@@ -212,15 +212,14 @@ func checkBase(base string, admin bool) error {
 
 // Expand returns the location's folder on this PC. It fails if a variable is
 // missing, empty or not a full path.
-func (l Location) Expand(getenv func(string) string) (string, error) {
+func (l Location) Expand(getenv func(string) string, windows func() (string, error)) (string, error) {
 	start, rest, _ := strings.Cut(l.BasePath, `\`)
 	var folder string
 	if start == windowsFolder {
-		windows, err := winapi.WindowsFolder()
-		if err != nil {
+		var err error
+		if folder, err = windows(); err != nil {
 			return "", err
 		}
-		folder = windows
 	} else {
 		name := strings.Trim(start, "%")
 		folder = strings.TrimSpace(getenv(name))
@@ -233,6 +232,9 @@ func (l Location) Expand(getenv func(string) string) (string, error) {
 	}
 	return filepath.Join(folder, rest), nil
 }
+
+// IsSystem reports whether the location is inside the Windows folder.
+func (l Location) IsSystem() bool { return strings.HasPrefix(l.BasePath, windowsFolder) }
 
 // IsTemp reports whether the location is whatever TEMP is set to.
 func (l Location) IsTemp() bool { return l.BasePath == "%TEMP%" }

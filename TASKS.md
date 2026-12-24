@@ -147,28 +147,30 @@ Build and test the safety layer before anything that uses it.
 
 ## Phase 2B: Admin cleanup
 
-- [ ] **2B.1 Plan the elevated helper:** how it starts, how the app talks to it, and what each message contains.
+- [x] **2B.1 Plan the elevated helper:** how it starts, how the app talks to it, and what each message contains.
   - Check: the design is approved before coding. No message can carry a path to delete.
-- [ ] **2B.2 Build the helper's connection.** Only the app instance that started it can connect.
+- [x] **2B.2 Build the helper's connection.** Only the app instance that started it can connect.
   - Check: other processes, unknown category IDs and raw paths are refused.
-- [ ] **2B.3 Scan inside the helper** and return the file list with a snapshot ID. Find system folders by asking Windows.
+- [x] **2B.3 Scan inside the helper** and return the file list with a snapshot ID. Find system folders by asking Windows.
   - Check: changing `%windir%` or `%TEMP%` has no effect on the helper.
-- [ ] **2B.4 Clean by snapshot ID,** once only, repeating every safety check and applying the exclude list.
+- [x] **2B.4 Clean by snapshot ID,** once only, repeating every safety check and applying the exclude list.
   - Check: expired and reused IDs are refused. The junction-swap test also passes through the helper.
-- [ ] **2B.5 Close the helper** after cleaning, on cancel, after 10 idle minutes, and when the main app closes or crashes.
+- [x] **2B.5 Close the helper** after cleaning, on cancel, after 10 idle minutes, and when the main app closes or crashes.
   - Check: no helper process is left running in any of these cases.
-- [ ] **2B.6 Windows temp category,** older than 24 hours.
-- [ ] **2B.7 Manage Windows services:** record each one's state, stop it, then restore it.
+- [x] **2B.6 Windows temp category,** older than 24 hours.
+- [x] **2B.7 Manage Windows services:** record each one's state, stop it, then restore it.
   - Check: with a fake service manager, the state is restored after success, failure and cancel. Services that were already stopped stay stopped.
-- [ ] **2B.8 Windows Update cache category.** Clean only the contents of `SoftwareDistribution\Download`.
+- [x] **2B.8 Windows Update cache category.** Clean only the contents of `SoftwareDistribution\Download`.
   - Check: it is skipped if an update is installing or a restart is pending.
-- [ ] **2B.9 Admin cards in the UI.** Show "Needs admin permission to check" until the prompt is accepted.
+- [x] **2B.9 Admin cards in the UI.** Show "Needs admin permission to check" until the prompt is accepted.
   - Check: declining the prompt shows a clear message, and everything else keeps working.
 
 ### Phase 2B gate
 - [ ] **2B.10 Test in a virtual machine:** accept and decline the prompt, cancel partway, and close the app during cleaning. Then confirm that Windows Update still works.
-- [ ] **2B.11 Do a security review of the helper** and fix what it finds.
+  - Status: waiting for you. The steps are in `docs/phase-2b-results.md`.
+- [x] **2B.11 Do a security review of the helper** and fix what it finds.
 - [ ] **2B.12 Go through every Phase 2B "Done when" item,** show the results and **stop for approval**.
+  - Status: results are in `docs/phase-2b-results.md`. Tick this after 2B.10 and your review.
 
 ---
 

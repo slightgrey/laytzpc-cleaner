@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, type Category, type CleanProgress } from "../api";
+import { api, type Category, type CleanProgress, type Preview } from "../api";
 import { combine, recycleBin, select, type Finding } from "./cleanup";
 import { errorText } from "./format";
 
@@ -16,6 +16,7 @@ export function useCleanup() {
   const [stopping, setStopping] = useState(false);
   const [results, setResults] = useState<ReturnType<typeof combine> | null>(null);
   const [error, setError] = useState("");
+  const [adminError, setAdminError] = useState("");
 
   useEffect(() => {
     api.categories().then(
@@ -25,8 +26,14 @@ export function useCleanup() {
       },
       (e) => setError(errorText(e)),
     );
-    return api.onCleanProgress(setProgress);
+    const offProgress = api.onCleanProgress(setProgress);
+    return offProgress;
   }, []);
+
+  // What the admin helper found stops being valid when the helper closes.
+  useEffect(() => api.onAdminEnded(() => setFound((old) => new Map([...old].filter(([id]) => !categories.some((c) => c.admin && c.id === id))))), [categories]);
+
+  const add = (preview: Preview) => setFound((old) => new Map([...old, ...preview.found.map((f): [string, Finding] => [f.category, { ...f, preview: preview.number }])]));
 
   const begin = (next: Stage) => {
     setError("");
@@ -38,16 +45,27 @@ export function useCleanup() {
   const check = useCallback(async () => {
     begin("checking");
     setResults(null);
-    setFound(new Map());
     try {
-      const preview = await api.check();
-      setFound(new Map(preview.found.map((f) => [f.category, { ...f, preview: preview.number }])));
+      add(await api.check());
       setStage("ready");
     } catch (e) {
       setError(errorText(e));
+      setFound(new Map());
       setStage("start");
     }
   }, []);
+
+  /** Shows the Windows admin prompt, unless permission was already given. */
+  const checkAdmin = async () => {
+    begin("checking");
+    setAdminError("");
+    try {
+      add(await api.checkAdmin());
+    } catch (e) {
+      setAdminError(errorText(e));
+    }
+    setStage("ready");
+  };
 
   const selection = useMemo(() => select(categories, found, chosen), [categories, found, chosen]);
 
@@ -70,6 +88,7 @@ export function useCleanup() {
     } catch (e) {
       setError(errorText(e));
     }
+    void api.endAdmin();
     setFound(new Map());
     setResults(all.length ? combine(all) : null);
     setStage(all.length ? "done" : "start");
@@ -87,7 +106,7 @@ export function useCleanup() {
     void api.cancelClean();
   };
 
-  return { stage, categories, found, chosen, choose, selection, progress, stopping, stop, results, error, setError, check, clean };
+  return { stage, categories, found, chosen, choose, selection, progress, stopping, stop, results, error, setError, adminError, check, checkAdmin, clean };
 }
 
 export type Cleanup = ReturnType<typeof useCleanup>;

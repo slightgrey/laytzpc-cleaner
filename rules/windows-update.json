@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "windows-update",
+  "category": "windows-update",
+  "name": "Windows Update downloads",
+  "description": "Update files that Windows already downloaded.",
+  "locations": [{ "basePath": "{Windows}\\SoftwareDistribution\\Download", "include": ["**/*"], "exclude": [] }],
+  "minAgeHours": 0,
+  "risk": "review",
+  "requiresAdmin": true,
+  "defaultEnabled": false,
+  "skipIfRunning": []
+}

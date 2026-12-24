@@ -40,6 +40,11 @@ var categoryText = []Category{
 		Description: "Everything you deleted that is still in the Recycle Bin. After emptying it, those files can't be restored."},
 }
 
+// AdminCategories lists the categories that only the admin helper can clean.
+func AdminCategories(all []rules.Rule) []Category {
+	return categories(slices.DeleteFunc(slices.Clone(all), func(r rules.Rule) bool { return !r.RequiresAdmin }), false)
+}
+
 // categories lists the categories that have at least one rule.
 func categories(all []rules.Rule, withBin bool) []Category {
 	var list []Category

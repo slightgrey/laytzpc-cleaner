@@ -17,6 +17,15 @@ import (
 	"laytzpc-cleaner/internal/winapi"
 )
 
+// Preparation is extra work that a category needs before and after cleaning.
+type Preparation interface {
+	// Ready returns why the category can't be cleaned now, or "".
+	Ready() string
+	// Begin returns either a reason not to clean, or a function that must be
+	// called afterwards. That function returns a problem to report, or "".
+	Begin(context.Context) (end func() string, reason string)
+}
+
 // Engine finds and cleans files for a set of rules.
 type Engine struct {
 	Rules    []rules.Rule
@@ -26,7 +35,11 @@ type Engine struct {
 	Running  func() (map[string]bool, error)
 	Bin      safety.Bin      // nil if this engine doesn't handle the Recycle Bin
 	Drives   func() []string // drives whose Recycle Bin is offered
-	Log      *logger.Log
+	Log      logger.Journal
+	// Windows says where the Windows folder is.
+	Windows func() (string, error)
+	// Prepare holds extra work for some categories, such as stopping services.
+	Prepare map[string]Preparation
 }
 
 // Categories lists what this engine can clean.
@@ -154,6 +167,13 @@ func (e *Engine) scanBins(f *Found) {
 
 func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, progress *Progress) {
 	now := time.Now()
+	if p := e.Prepare[f.Category.ID]; p != nil {
+		if reason := p.Ready(); reason != "" {
+			f.Notes = append(f.Notes, reason)
+			_ = e.Log.Note(f.Category.ID, reason)
+			return
+		}
+	}
 	for _, rule := range rulesOf(e.Rules, f.Category.ID) {
 		if note := e.runningNote(&rule); note != "" {
 			f.Notes = append(f.Notes, note)
@@ -179,7 +199,7 @@ func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, pro
 // base finds a location on this PC. An empty base means there is nothing to
 // clean, or that it isn't clear enough to clean safely.
 func (e *Engine) base(loc rules.Location) (base, note string) {
-	path, err := loc.Expand(e.Getenv)
+	path, err := loc.Expand(e.Getenv, e.Windows)
 	if err != nil {
 		return "", "A folder was left out because Windows didn't say clearly where it is."
 	}
@@ -189,6 +209,9 @@ func (e *Engine) base(loc rules.Location) (base, note string) {
 	}
 	if err != nil {
 		return "", "A folder was left out because Windows couldn't open it: " + path
+	}
+	if loc.IsSystem() && !safety.Same(base, path) {
+		return "", "A Windows folder was left out because it is a link to another place: " + path
 	}
 	if loc.IsTemp() {
 		if reason := e.Guard.CheckTemp(base); reason != "" {
@@ -381,22 +404,28 @@ func (e *Engine) Clean(ctx context.Context, c *Confirmed, progress *Progress) (*
 		return nil, fmt.Errorf("the log couldn't be written: %w", err)
 	}
 	r := &Results{}
+	var problems []string
 	for _, id := range c.ids {
 		f, _ := c.preview.Get(id)
 		report := &Report{Category: f.Category}
 		r.Reports = append(r.Reports, report)
 		run := run{engine: e, ctx: ctx, deleter: d, log: log, found: f, report: report, progress: progress}
-		if err = run.all(); err != nil {
+		var problem string
+		if problem, err = run.prepared(); problem != "" {
+			problems = append(problems, problem)
+		}
+		if err != nil {
 			break
 		}
 	}
 	r.Cancelled = ctx.Err() != nil
 	if err != nil && !r.Cancelled {
-		r.Problem = "The cleanup stopped because its log couldn't be written."
+		problems = append(problems, "The cleanup stopped because its log couldn't be written.")
 	}
-	if err := log.Close(r.Cancelled); err != nil && r.Problem == "" {
-		r.Problem = "The end of the cleanup couldn't be written to the log."
+	if closeErr := log.Close(r.Cancelled); closeErr != nil && err == nil {
+		problems = append(problems, "The end of the cleanup couldn't be written to the log.")
 	}
+	r.Problem = strings.Join(problems, " ")
 	return r, nil
 }
 
@@ -404,13 +433,31 @@ type run struct {
 	engine   *Engine
 	ctx      context.Context
 	deleter  *safety.Deleter
-	log      *logger.Session
+	log      logger.Record
 	found    *Found
 	report   *Report
 	progress *Progress
 }
 
-func (r *run) all() error {
+// prepared cleans one category, with the extra work it needs around it.
+func (r *run) prepared() (problem string, err error) {
+	p := r.engine.Prepare[r.found.Category.ID]
+	if p == nil || len(r.found.entries) == 0 {
+		return "", r.all("")
+	}
+	reason := p.Ready()
+	if reason == "" {
+		var end func() string
+		if end, reason = p.Begin(r.ctx); end != nil {
+			defer func() { problem = end() }()
+		}
+	}
+	return "", r.all(reason)
+}
+
+// all removes everything the preview listed. If there is a reason not to, it
+// only records that.
+func (r *run) all(reason string) error {
 	for _, shown := range r.found.Bins {
 		if err := r.ctx.Err(); err != nil {
 			return err
@@ -422,7 +469,9 @@ func (r *run) all() error {
 	// A browser may have been opened since the preview.
 	notes := make([]string, len(r.found.scopes))
 	for i, s := range r.found.scopes {
-		notes[i] = r.engine.runningNote(s.rule)
+		if notes[i] = reason; reason == "" {
+			notes[i] = r.engine.runningNote(s.rule)
+		}
 	}
 	for _, entry := range r.found.entries {
 		if err := r.ctx.Err(); err != nil {

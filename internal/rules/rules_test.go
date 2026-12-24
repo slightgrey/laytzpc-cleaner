@@ -87,11 +87,11 @@ func TestInvalidRulesAreDisabled(t *testing.T) {
 func TestMissingVariables(t *testing.T) {
 	l := Location{BasePath: `%LOCALAPPDATA%\D3DSCache`}
 	for _, value := range []string{"", "  ", "relative", `\\server\share`, "%OTHER%"} {
-		if got, err := l.Expand(func(string) string { return value }); err == nil {
+		if got, err := l.Expand(func(string) string { return value }, nil); err == nil {
 			t.Errorf("%q should be refused, got %q", value, got)
 		}
 	}
-	if got, err := l.Expand(func(string) string { return `D:\Local` }); err != nil || got != `D:\Local\D3DSCache` {
+	if got, err := l.Expand(func(string) string { return `D:\Local` }, nil); err != nil || got != `D:\Local\D3DSCache` {
 		t.Errorf("got %q, %v", got, err)
 	}
 }

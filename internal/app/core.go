@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"laytzpc-cleaner/internal/cleaner"
+	"laytzpc-cleaner/internal/helper"
 	"laytzpc-cleaner/internal/logger"
 	"laytzpc-cleaner/internal/rules"
 	"laytzpc-cleaner/internal/safety"
@@ -25,7 +26,11 @@ type Core struct {
 	engine   *cleaner.Engine
 	recycler safety.Recycler
 	synced   func() []string // folders kept in sync with the cloud
-	problem  error // set if nothing may be removed on this PC
+	// startHelper shows the admin prompt and starts the helper. It is nil if
+	// admin categories aren't offered.
+	startHelper     func() (*helper.Client, error)
+	adminCategories []cleaner.Category
+	problem         error // set if nothing may be removed on this PC
 
 	busy sync.Mutex // held while anything is being removed
 }
@@ -35,6 +40,7 @@ type Parts struct {
 	DataFolder string // the app's own settings and logs
 	Recycler   safety.Recycler
 	Bin        safety.Bin
+	Helper     func() (*helper.Client, error)
 }
 
 // NewCore prepares the app. Scanning works even if cleanup can't be offered.
@@ -56,8 +62,10 @@ func NewCore(host Host, p Parts) *Core {
 			user = append(user, r)
 		}
 	}
+	c.startHelper = p.Helper
+	c.adminCategories = cleaner.AdminCategories(all)
 	c.engine = &cleaner.Engine{Rules: user, Guard: c.guard, Excludes: c.excludes, Getenv: os.Getenv,
-		Running: winapi.RunningPrograms, Bin: p.Bin, Drives: fixedDrives, Log: c.log}
+		Running: winapi.RunningPrograms, Bin: p.Bin, Drives: fixedDrives, Log: c.log, Windows: winapi.WindowsFolder}
 	return c
 }
 

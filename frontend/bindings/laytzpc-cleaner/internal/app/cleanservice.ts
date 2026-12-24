@@ -38,12 +38,28 @@ export function Check(): $CancellablePromise<$models.Preview | null> {
 }
 
 /**
+ * CheckAdmin looks for files that need admin permission to clean. It changes
+ * nothing. The first time, Windows asks for permission.
+ */
+export function CheckAdmin(): $CancellablePromise<$models.Preview | null> {
+    return $Call.ByID(1886060368);
+}
+
+/**
  * Clean removes what the preview lists for the chosen categories. Calling it is
  * the user's confirmation. The Recycle Bin has one of its own, because it holds
  * files that the user deleted themselves.
  */
 export function Clean($number: number, categories: string[] | null, emptyBin: boolean): $CancellablePromise<$models.Results | null> {
     return $Call.ByID(3977116964, $number, categories, emptyBin);
+}
+
+/**
+ * EndAdmin closes the helper. The UI calls it when a cleanup is over, even if
+ * it didn't include an admin category.
+ */
+export function EndAdmin(): $CancellablePromise<void> {
+    return $Call.ByID(3798937699);
 }
 
 /**
@@ -54,7 +70,7 @@ export function Files($number: number, category: string, offset: number, limit: 
 }
 
 /**
- * Skipped returns one page of the items that the last cleanup left in place.
+ * Skipped returns one page of the items that a cleanup left in place.
  */
 export function Skipped($number: number, category: string, offset: number, limit: number): $CancellablePromise<$models.PathPage | null> {
     return $Call.ByID(3440666445, $number, category, offset, limit);
