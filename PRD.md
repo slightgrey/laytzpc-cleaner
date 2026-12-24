@@ -319,7 +319,7 @@ Duplicate finder, treemap view, low-disk notifications, Filipino translation.
 ## 8. Non-functional requirements
 
 - **Performance targets:** 500,000 files on an SSD in under 60 seconds; memory under 500 MB for the app process, with WebView2 reported separately. Measure a first scan after a restart and a repeat scan, with antivirus on. Report actual results for both, including the file count and PC used.
-- **Privacy:** the app makes no network requests in Phases 1–4. No telemetry. WebView2 and external tools such as npm are separate software and may make their own; turn this off where they allow it.
+- **Privacy:** the app makes no network requests in Phases 1–4, and from Phase 5 only for the update check, if the user turned it on. No telemetry. WebView2 and external tools such as npm are separate software and may make their own; turn this off where they allow it.
 - **Logs:** local only, with date, category, path, size and result. Write each entry as its deletion happens, so a crash still leaves a record. Keep 30 days. Logs contain file paths, which can be personal, so the privacy statement must mention this.
 - **Reliability:** one bad file or folder must never stop a scan or cleanup.
 
@@ -373,4 +373,5 @@ The number in brackets is the section 5 rule being tested.
 
 ## 11. Open questions
 
-- Open source or closed source? Decide before Phase 5. (The app is free either way.)
+- ~~Open source or closed source?~~ Decided on 24 December 2026: open source under the MIT license, with releases on GitHub.
+- Which code signing certificate? Decide before publishing. `docs/releasing.md` lists the options.

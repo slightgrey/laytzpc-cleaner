@@ -20,6 +20,7 @@ type Host interface {
 	ChooseFolder(title string) (string, error)
 	ChooseFile(title string) (string, error)
 	CopyText(text string) bool
+	Quit()
 }
 
 // Events sent to the UI.

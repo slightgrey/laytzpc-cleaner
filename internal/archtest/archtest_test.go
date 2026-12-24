@@ -14,10 +14,10 @@ const root = "../.."
 
 // Folders that may contain forbidden calls. Tests are always allowed.
 var allowed = []string{
-	"internal/testutil/",        // only tests may import it; see below
-	"internal/archtest/",        // this check itself
-	"internal/safety/",          // the only place that may delete
-	"internal/helper/launch.go", // starts the admin helper, and nothing else
+	"internal/testutil/", // only tests may import it; see below
+	"internal/archtest/", // this check itself
+	"internal/safety/",   // the only place that may delete
+	"internal/launch/",   // starts the admin helper, a checked installer or a web page
 }
 
 func goFiles(t *testing.T) []string {
@@ -71,6 +71,24 @@ func TestNoDeletionCode(t *testing.T) {
 		}
 		for _, p := range problems {
 			t.Error(p)
+		}
+	}
+}
+
+// The app makes no network requests, except in the update check.
+func TestOnlyTheUpdateCheckUsesTheNetwork(t *testing.T) {
+	for _, file := range goFiles(t) {
+		if strings.HasSuffix(file, "_test.go") || strings.HasPrefix(file, "internal/update/") || file == "hooks_uitest.go" {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, file), nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, imp := range parsed.Imports {
+			if path, _ := strconv.Unquote(imp.Path.Value); path == "net" || strings.HasPrefix(path, "net/") {
+				t.Errorf("%s: imports %s", file, path)
+			}
 		}
 	}
 }

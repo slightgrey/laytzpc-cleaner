@@ -27,6 +27,7 @@ type Settings struct {
 	Excludes []string `json:"excludes"` // files and folders that must never be deleted
 	Projects []string `json:"projects"` // folders where node_modules and backups are looked for
 	Welcomed bool     `json:"welcomed"` // the first-run screen was read
+	Updates  bool     `json:"updates"`  // look for a new version when the app starts
 }
 
 func (s Settings) clone() Settings {

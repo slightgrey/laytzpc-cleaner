@@ -12,6 +12,7 @@ type fakeHost struct {
 	finished chan ScanFinished
 	copied   string
 	answer   string // what the user picks in a file or folder window
+	quit     bool
 }
 
 func (h *fakeHost) Emit(event string, data any) {
@@ -22,6 +23,7 @@ func (h *fakeHost) Emit(event string, data any) {
 func (h *fakeHost) ChooseFolder(string) (string, error) { return h.answer, nil }
 func (h *fakeHost) ChooseFile(string) (string, error)   { return h.answer, nil }
 func (h *fakeHost) CopyText(text string) bool           { h.copied = text; return true }
+func (h *fakeHost) Quit()                               { h.quit = true }
 
 func scanNow(t *testing.T, s *ScanService, h *fakeHost, root string) *ScanSummary {
 	t.Helper()

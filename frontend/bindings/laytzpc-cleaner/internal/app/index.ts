@@ -7,13 +7,15 @@ import * as HistoryService from "./historyservice.js";
 import * as RecycleService from "./recycleservice.js";
 import * as ScanService from "./scanservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     CleanService,
     DeveloperService,
     HistoryService,
     RecycleService,
     ScanService,
-    SettingsService
+    SettingsService,
+    UpdateService
 };
 
 export type {
@@ -52,5 +54,6 @@ export type {
     SkippedFolder,
     Tool,
     ToolList,
-    ToolResult
+    ToolResult,
+    Updates
 } from "./models.js";

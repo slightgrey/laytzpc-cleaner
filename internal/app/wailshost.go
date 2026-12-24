@@ -29,3 +29,6 @@ func (WailsHost) ChooseFile(title string) (string, error) {
 
 // CopyText puts text on the clipboard.
 func (WailsHost) CopyText(text string) bool { return application.Get().Clipboard.SetText(text) }
+
+// Quit closes the app.
+func (WailsHost) Quit() { application.Get().Quit() }

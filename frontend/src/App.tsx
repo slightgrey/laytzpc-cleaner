@@ -5,6 +5,7 @@ import { Button, Notice } from "./components/ui";
 import { driveOf, errorText } from "./lib/format";
 import { useCleanup } from "./lib/useCleanup";
 import { useDeveloper } from "./lib/useDeveloper";
+import { useUpdates } from "./lib/useUpdates";
 import { useKeptFocus, useNewView } from "./lib/view";
 import { BigFiles, defaultQuery } from "./screens/BigFiles";
 import { CleanUp } from "./screens/CleanUp";
@@ -38,6 +39,7 @@ export default function App() {
   const summary = scans.get(drive);
   const cleanup = useCleanup(cleanupDrive || windowsDrive);
   const developer = useDeveloper();
+  const updates = useUpdates();
   const [welcomed, setWelcomed] = useState<boolean | null>(null); // null until the settings are read
   const main = useRef<HTMLElement>(null);
   const replaced = (stage: string) => (["preview", "cleaning", "done"].includes(stage) ? stage : "");
@@ -118,6 +120,13 @@ export default function App() {
           <NavItem icon={icons.history} on={screen === "history"} onClick={() => go("history")}>History</NavItem>
           <NavItem icon={icons.settings} on={screen === "settings"} onClick={() => go("settings")}>Settings</NavItem>
         </NavGroup>
+        {updates.state?.found && screen !== "settings" && (
+          <div role="status" className="mt-auto pt-4">
+            <button type="button" onClick={() => go("settings")} className="w-full rounded-md border border-line bg-raised px-3 py-2 text-left text-xs hover:bg-accent-soft">
+              Version {updates.state.found} is available. <span className="font-semibold text-accent">See Settings</span>
+            </button>
+          </div>
+        )}
       </nav>
       <main ref={main} tabIndex={-1} className="flex min-h-0 flex-col outline-none">
         {scanning && (
@@ -147,7 +156,7 @@ export default function App() {
           ) : screen === "history" ? (
             <History />
           ) : screen === "settings" ? (
-            <Settings />
+            <Settings version={info.version} updates={updates} />
           ) : (
 <Home scans={scans} scanning={scanning !== null} cleaning={cleaning} onScan={scan} onCleanUp={(d) => go("cleanup", d)} onSkipped={(d) => go("skipped", d)} />
           )}

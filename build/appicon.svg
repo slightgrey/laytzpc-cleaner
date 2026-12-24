@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A disk-usage ring with one part cleaned out. -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#0a6b57"/>
+  <circle cx="512" cy="512" r="262" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="150"/>
+  <path d="M512 250 A262 262 0 1 1 250 512" fill="none" stroke="#ffffff" stroke-width="150"/>
+</svg>

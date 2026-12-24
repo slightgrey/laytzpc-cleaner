@@ -4,15 +4,20 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"log"
 	"net"
+	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
 	"laytzpc-cleaner/internal/app"
 	"laytzpc-cleaner/internal/helper"
 	"laytzpc-cleaner/internal/safety"
+	"laytzpc-cleaner/internal/update"
 )
 
 // This file is never part of a normal build. It lets a test script connect to
@@ -39,7 +44,35 @@ func init() {
 		return l, err
 	}
 	os.Setenv("PATH", filepath.Join(sandbox, "Tools")) // no real tool can be found
+	if os.Getenv("LAYTZPC_UITEST_NO_WEBVIEW") != "" {
+		hooks.hasWebView2 = func() bool { return false }
+	}
+	// Updates come from files in the test folder, never from the network.
+	hooks.updates = func() *update.Client {
+		c := update.NewClient()
+		key, _ := os.ReadFile(filepath.Join(sandbox, "Web", "key"))
+		c.Key, _ = base64.StdEncoding.DecodeString(string(key))
+		c.Transport = pretendWeb(filepath.Join(sandbox, "Web"))
+		return c
+	}
+	hooks.installed = func() bool { return os.Getenv("LAYTZPC_UITEST_PORTABLE") == "" }
+	hooks.install = func(path string, _ [32]byte) error {
+		return os.WriteFile(filepath.Join(sandbox, "installed.txt"), []byte(path), 0o644)
+	}
 	hooks.browserArgs = []string{"--remote-debugging-port=" + os.Getenv("LAYTZPC_UITEST_PORT")}
+}
+
+// pretendWeb answers every request with the file of that name, and notes it.
+type pretendWeb string
+
+func (folder pretendWeb) RoundTrip(r *http.Request) (*http.Response, error) {
+	log, err := os.OpenFile(filepath.Join(string(folder), "requests.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	defer log.Close()
+	log.WriteString(r.URL.String() + "\n")
+	return http.NewFileTransport(http.Dir(folder)).RoundTrip(&http.Request{Method: r.Method, URL: &url.URL{Path: "/" + path.Base(r.URL.Path)}, Header: http.Header{}})
 }
 
 type testHost struct{ app.WailsHost }

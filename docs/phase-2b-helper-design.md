@@ -72,6 +72,6 @@ After cleaning, on cancel, after 10 minutes without a request, when the pipe clo
 
 ## Risks that remain
 
-- **The app's folder can be changed by the user's programs** unless it is in Program Files. Malware already running as you could replace the helper, and then the admin prompt would start the wrong program. Signing and an installer (Phase 5) fix this. Until then, keep the app in a folder that needs admin rights to change if you use the admin categories.
+- **The app's folder can be changed by the user's programs** unless it is in Program Files. Malware already running as you could replace the helper, and then the admin prompt would start the wrong program. The installer (Phase 5) fixes this, because it always uses Program Files. The portable version keeps this risk, so the README recommends the installer for the admin categories. Once the helper is signed, the admin prompt also shows who made it.
 - **Malware already running as you could control the app itself**, and so ask the helper to clean. The most it could do is empty the two approved categories, and only after you accept the prompt.
 - **If the PC loses power during step 4, services aren't restarted.** Both are normally started by Windows when needed, so this fixes itself.

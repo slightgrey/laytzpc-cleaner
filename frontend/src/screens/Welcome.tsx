@@ -25,7 +25,7 @@ export function Welcome({ name, onDone }: { name: string; onDone: () => void }) 
           </Side>
         </div>
         <div className="flex items-center justify-between gap-6">
-          <p className="text-quiet">Scanning only looks. The app itself sends nothing over the internet.</p>
+          <p className="text-quiet">Scanning only looks. The app itself sends nothing over the internet, unless you turn on update checks later.</p>
           <Button look="primary" autoFocus onClick={onDone}>Get started</Button>
         </div>
       </div>

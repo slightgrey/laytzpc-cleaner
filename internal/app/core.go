@@ -20,6 +20,7 @@ import (
 // Core holds what the services share.
 type Core struct {
 	host     Host
+	data     string // the app's own folder
 	settings *settings.Store
 	log      *logger.Log
 	guard    *safety.Guard
@@ -47,7 +48,7 @@ type Parts struct {
 
 // NewCore prepares the app. Scanning works even if cleanup can't be offered.
 func NewCore(host Host, p Parts) *Core {
-	c := &Core{host: host, settings: settings.NewStore(p.DataFolder), log: logger.New(filepath.Join(p.DataFolder, "logs")), recycler: p.Recycler, synced: winapi.SyncRoots}
+	c := &Core{host: host, data: p.DataFolder, settings: settings.NewStore(p.DataFolder), log: logger.New(filepath.Join(p.DataFolder, "logs")), recycler: p.Recycler, synced: winapi.SyncRoots}
 	where, err := p.Locate(p.DataFolder)
 	if err != nil {
 		c.problem = errors.New("Windows didn't say where its own folders are, so cleaning is turned off. Scanning still works. Restart the PC and try again.")
@@ -72,8 +73,12 @@ func NewCore(host Host, p Parts) *Core {
 	return c
 }
 
-// DeleteOldLogs removes logs that are more than 30 days old.
-func (c *Core) DeleteOldLogs() { _ = c.log.DeleteOld() }
+// Tidy removes the app's own leftovers: logs that are more than 30 days old, and
+// an update that was already installed.
+func (c *Core) Tidy() {
+	_ = c.log.DeleteOld()
+	safety.DeleteDownload(c.data)
+}
 
 func fixedDrives() (roots []string) {
 	drives, _ := winapi.Drives()

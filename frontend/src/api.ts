@@ -1,10 +1,10 @@
 // The only file that calls Go. It also turns Go's empty (null) lists into [].
 import { Events } from "@wailsio/runtime";
-import { CleanService, DeveloperService, HistoryService, RecycleService, ScanService, SettingsService } from "../bindings/laytzpc-cleaner/internal/app";
+import { CleanService, DeveloperService, HistoryService, RecycleService, ScanService, SettingsService, UpdateService } from "../bindings/laytzpc-cleaner/internal/app";
 import type * as models from "../bindings/laytzpc-cleaner/internal/app/models";
 import type { Page } from "./lib/pages";
 
-export type { BackupRow, Category, CleanProgress, Drive, FileQuery, FileRow, FolderRow, Info, Item, ModuleRow, PathRow, ProjectFolder, RecycleFile, ScanProgress, ScanSummary, SkippedFolder, Tool, ToolResult } from "../bindings/laytzpc-cleaner/internal/app/models";
+export type { BackupRow, Category, CleanProgress, Drive, FileQuery, FileRow, FolderRow, Info, Item, ModuleRow, PathRow, ProjectFolder, RecycleFile, ScanProgress, ScanSummary, SkippedFolder, Tool, ToolResult, Updates } from "../bindings/laytzpc-cleaner/internal/app/models";
 
 type Lists<T, K extends keyof T> = Omit<T, K> & { [P in K]: NonNullable<T[P]> };
 export type Found = Lists<models.Found, "notes" | "bins">;
@@ -101,6 +101,11 @@ export const api = {
   exclude: async (folder: boolean) => preferences(await SettingsService.Exclude(folder)),
   include: async (path: string) => preferences(await SettingsService.Include(path)),
   resetPreferences: async () => preferences(await SettingsService.Reset()),
+  updates: () => UpdateService.State(),
+  turnUpdates: (on: boolean) => UpdateService.Turn(on),
+  checkForUpdate: () => UpdateService.Check(),
+  installUpdate: () => UpdateService.Install(),
+  openReleases: () => UpdateService.OpenPage(),
   onCleanProgress: (fn: (progress: models.CleanProgress) => void) => Events.On("clean:progress", (e) => fn(e.data as models.CleanProgress)),
   onAdminEnded: (fn: () => void) => Events.On("clean:admin-ended", () => fn()),
   onScanProgress: (fn: (progress: models.ScanProgress) => void) => Events.On("scan:progress", (e) => fn(e.data as models.ScanProgress)),

@@ -6,6 +6,10 @@ const (
 	Name = "LaytzPC Cleaner"
 	// ID is the name used for the executable and for system-wide identifiers.
 	ID = "laytzpc-cleaner"
-	// Version is the app's version.
+	// Version is the app's version. A test checks that the files in
+	// build/windows say the same.
 	Version = "0.1.0"
+	// ReleasesPage is where people download the app, and where the update check
+	// looks if the user turns it on.
+	ReleasesPage = "https://github.com/slightgrey/laytzpc-cleaner/releases"
 )

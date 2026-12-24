@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { api, type Preferences } from "../api";
 import { Button, Dialog, Heading, Notice } from "../components/ui";
 import { errorText } from "../lib/format";
+import type { UpdateCheck } from "../lib/useUpdates";
 import { useKeptFocus } from "../lib/view";
 
-export function Settings() {
+export function Settings({ version, updates }: { version: string; updates: UpdateCheck }) {
   const [value, setValue] = useState<Preferences | null>(null);
   const [error, setError] = useState("");
   const [resetting, setResetting] = useState(false);
@@ -54,6 +55,41 @@ export function Settings() {
           {value?.excludes.length === 0 && <li className="px-4 py-5 text-quiet">Nothing is excluded yet.</li>}
         </ul>
       </section>
+      <Updates version={version} updates={updates} />
     </div>
+  );
+}
+
+function Updates({ version, updates: { state, stage, error, turn, check, install, openPage } }: { version: string; updates: UpdateCheck }) {
+  if (!state) return null;
+  const busy = stage === "checking" || stage === "installing";
+  const status = stage === "checking" ? "Checking…" : stage === "installing" ? "Downloading and checking the update. The app closes when the installer starts." : state.found ? `Version ${state.found} is available.` : stage === "checked" ? "You have the newest version." : "";
+  return (
+    <section aria-labelledby="updates" className="flex flex-col gap-3">
+      <div>
+        <h2 id="updates" className="text-base font-semibold">Updates</h2>
+        <p className="mt-1 text-quiet">You have version {version}.</p>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+        {state.possible ? (
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={state.on} disabled={busy} onChange={(e) => turn(e.target.checked)} />
+            <span>
+              <span className="font-medium">Check for a new version when the app starts</span>
+              <span className="mt-1 block max-w-[70ch] text-quiet">The app then asks GitHub which version is newest. GitHub sees your internet address, as any website does. Nothing about your files or your PC is sent.</span>
+            </span>
+          </label>
+        ) : (
+          <p className="text-quiet">This build can't check for updates. You can look at the download page yourself.</p>
+        )}
+        <div className="flex items-center gap-3">
+          {state.on && state.found && state.installed && <Button look="primary" disabled={busy} onClick={install}>Download and install</Button>}
+          {state.on && <Button disabled={busy} onClick={check}>Check now</Button>}
+          <Button onClick={openPage}>Open download page</Button>
+          <p role="status" className="text-quiet">{status}</p>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -457,3 +457,28 @@ export interface ToolResult {
     "freed": number;
     "problem": string;
 }
+
+/**
+ * Updates is what the UI shows about updates.
+ */
+export interface Updates {
+    /**
+     * this build can check for updates
+     */
+    "possible": boolean;
+
+    /**
+     * the user turned the check on
+     */
+    "on": boolean;
+
+    /**
+     * false for the portable version, which the user replaces by hand
+     */
+    "installed": boolean;
+
+    /**
+     * a newer version, or ""
+     */
+    "found": string;
+}

@@ -138,7 +138,7 @@ Build and test the safety layer before anything that uses it.
 
 ### Phase 2A gate
 - [ ] **2A.23 Run the full flow in a virtual machine,** not on real user folders.
-  - Status: waiting for you. So far the flow was only run against a test folder with a pretend Recycle Bin.
+  - Status: a script ran it in Windows Sandbox on 24 December 2026, with the real Recycle Bin, and it passed (`docs/phase-5-results.md`). Waiting for your own look.
 - [x] **2A.24 Review the safety tests.** Confirm that every §5 rule used in this phase has a passing test from §9.
 - [ ] **2A.25 Go through every Phase 2A "Done when" item,** show the results and **stop for approval**.
   - Status: results are in `docs/phase-2a-results.md`. Tick this after 2A.23 and your review.
@@ -233,14 +233,14 @@ Everything is "Review first" and off by default.
 
 **Do not start without approval.**
 
-- [ ] **5.1 Decide open or closed source,** then choose the license (§11).
+- [x] **5.1 Decide open or closed source,** then choose the license (§11).
 - [ ] **5.2 Get a code signing certificate.**
-- [ ] **5.3 Build the installer and portable versions.**
+- [x] **5.3 Build the installer and portable versions.**
   - Check: uninstalling removes the app and asks before removing settings and logs.
 - [ ] **5.4 Sign every executable,** including the elevated helper.
-- [ ] **5.5 Add the update check,** off by default, with signed updates.
+- [x] **5.5 Add the update check,** off by default, with signed updates.
   - Check: there are no update requests unless it is turned on. Missing and invalid signatures are refused.
-- [ ] **5.6 Write the README and privacy statement.** Mention that logs contain file paths.
+- [x] **5.6 Write the README and privacy statement.** Mention that logs contain file paths.
 - [ ] **5.7 Test on clean Windows 10 22H2 and Windows 11 virtual machines,** including a PC without WebView2.
 
 ### Phase 5 gate

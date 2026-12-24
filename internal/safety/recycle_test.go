@@ -158,8 +158,12 @@ func TestShellBinStopsBeforeMoving(t *testing.T) {
 	if err != nil || limits.Off || limits.Capacity <= before.Size {
 		t.Fatalf("got limits %+v, %v", limits, err)
 	}
-	if err := bin.Recycle(small, limits.Capacity-before.Size+1); err != errNoRoom {
-		t.Errorf("no room left: got %v", err)
+	want := errNoRoom
+	if before.Size == 0 { // then a file that doesn't fit is also larger than the whole bin
+		want = errWouldDelete
+	}
+	if err := bin.Recycle(small, limits.Capacity-before.Size+1); err != want {
+		t.Errorf("no room left: got %v, want %v", err, want)
 	}
 	if !testutil.Exists(small) || !testutil.Exists(huge) {
 		t.Fatal("a file was removed")
