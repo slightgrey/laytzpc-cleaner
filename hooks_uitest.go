@@ -28,6 +28,7 @@ func init() {
 	os.Setenv("TEMP", filepath.Join(local, "Temp"))
 	os.Setenv("TMP", filepath.Join(local, "Temp"))
 	hooks.host = testHost{}
+	hooks.instance += ".uitest" // so that it can run next to the real app
 	bin := safety.SandboxBin(filepath.Join(sandbox, "Bin"), sandbox)
 	hooks.recycler, hooks.bin = bin, bin
 	hooks.helper = func() (*helper.Client, error) { return pretendAdmin(sandbox) }

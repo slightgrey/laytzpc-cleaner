@@ -5,9 +5,9 @@ import { errorText } from "./format";
 
 export type Stage = "start" | "checking" | "ready" | "cleaning" | "done";
 
-/** Everything the Clean Up screen knows. It lives above the screens, so that
+/** Everything the Clean Up screen knows about one drive, such as "C:". It lives above the screens, so that
  * looking at another screen doesn't lose a preview or a running cleanup. */
-export function useCleanup() {
+export function useCleanup(drive: string) {
   const [stage, setStage] = useState<Stage>("start");
   const [categories, setCategories] = useState<Category[]>([]);
   const [found, setFound] = useState<ReadonlyMap<string, Finding>>(new Map());
@@ -33,6 +33,19 @@ export function useCleanup() {
   // What the admin helper found stops being valid when the helper closes.
   useEffect(() => api.onAdminEnded(() => setFound((old) => new Map([...old].filter(([id]) => !categories.some((c) => c.admin && c.id === id))))), [categories]);
 
+  // What was found on one drive says nothing about another. This happens while
+  // rendering, so that no screen ever shows one drive's files as another's.
+  // The user can't switch while a check or cleanup runs.
+  const [shown, setShown] = useState(drive);
+  if (shown !== drive) {
+    setShown(drive);
+    setFound(new Map());
+    setResults(null);
+    setError("");
+    setAdminError("");
+    setStage("start");
+  }
+
   const add = (preview: Preview) => setFound((old) => new Map([...old, ...preview.found.map((f): [string, Finding] => [f.category, { ...f, preview: preview.number }])]));
 
   const begin = (next: Stage) => {
@@ -46,14 +59,14 @@ export function useCleanup() {
     begin("checking");
     setResults(null);
     try {
-      add(await api.check());
+      add(await api.check(`${drive}\\`));
       setStage("ready");
     } catch (e) {
       setError(errorText(e));
       setFound(new Map());
       setStage("start");
     }
-  }, []);
+  }, [drive]);
 
   /** Shows the Windows admin prompt, unless permission was already given. */
   const checkAdmin = async () => {
@@ -106,7 +119,7 @@ export function useCleanup() {
     void api.cancelClean();
   };
 
-  return { stage, categories, found, chosen, choose, selection, progress, stopping, stop, results, error, setError, adminError, check, checkAdmin, clean };
+  return { drive, stage, categories, found, chosen, choose, selection, progress, stopping, stop, results, error, setError, adminError, check, checkAdmin, clean };
 }
 
 export type Cleanup = ReturnType<typeof useCleanup>;

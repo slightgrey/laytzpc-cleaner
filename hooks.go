@@ -2,6 +2,7 @@ package main
 
 import (
 	"laytzpc-cleaner/internal/app"
+	"laytzpc-cleaner/internal/appinfo"
 	"laytzpc-cleaner/internal/helper"
 	"laytzpc-cleaner/internal/safety"
 )
@@ -14,4 +15,5 @@ var hooks = struct {
 	helper      func() (*helper.Client, error)
 	locate      func(string) (safety.Locations, error)
 	browserArgs []string
-}{host: app.WailsHost{}, recycler: safety.ShellBin{}, bin: safety.ShellBin{}, helper: helper.Launch, locate: safety.ThisPC}
+	instance    string // only one app with this name can run
+}{host: app.WailsHost{}, recycler: safety.ShellBin{}, bin: safety.ShellBin{}, helper: helper.Launch, locate: safety.ThisPC, instance: "app." + appinfo.ID}

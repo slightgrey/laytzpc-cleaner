@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, type ScanSummary, type SkippedFolder } from "../api";
-import { Heading, Notice } from "../components/ui";
-import { errorText } from "../lib/format";
+import { Button, Heading, Notice } from "../components/ui";
+import { driveOf, errorText } from "../lib/format";
 
-export function Skipped({ summary }: { summary: ScanSummary }) {
+export function Skipped({ summary, onBack }: { summary: ScanSummary; onBack: () => void }) {
   const [folders, setFolders] = useState<SkippedFolder[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -11,7 +11,7 @@ export function Skipped({ summary }: { summary: ScanSummary }) {
   }, [summary.scan]);
   return (
     <div className="flex h-full flex-col gap-4 px-8 pt-8 pb-6">
-      <Heading title="Folders that couldn't be read">
+      <Heading title={`Folders on drive ${driveOf(summary.root)} that couldn't be read`} aside={<Button onClick={onBack}>Back</Button>}>
         Their sizes are not in the totals. This is normal for folders that belong to Windows or to another user.
       </Heading>
       {error && <Notice tone="danger">{error}</Notice>}

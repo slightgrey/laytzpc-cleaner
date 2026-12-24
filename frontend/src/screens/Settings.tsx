@@ -37,7 +37,7 @@ export function Settings() {
         <div className="flex items-end justify-between gap-6">
           <div>
             <h2 id="excludes" className="text-base font-semibold">Never delete these</h2>
-            <p className="mt-1 max-w-[70ch] text-quiet">This app never deletes or recycles anything on this list, including everything inside a listed folder.</p>
+            <p className="mt-1 max-w-[70ch] text-quiet">This app never deletes or recycles anything on this list, including everything inside a listed folder. The list counts for every drive.</p>
           </div>
           <div className="flex gap-2">
             <Button disabled={!value || value.damaged} onClick={() => update(api.exclude(true))}>Add folder…</Button>

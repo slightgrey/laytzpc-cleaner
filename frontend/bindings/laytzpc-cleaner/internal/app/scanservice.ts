@@ -51,7 +51,7 @@ export function Files(scan: number, q: $models.FileQuery, offset: number, limit:
 }
 
 /**
- * Info returns the app's name and version.
+ * Info returns the app's name and version, and the drive that Windows is on.
  */
 export function Info(): $CancellablePromise<$models.Info> {
     return $Call.ByID(2379889653);
@@ -73,7 +73,8 @@ export function SkippedFolders(scan: number): $CancellablePromise<$models.Skippe
 
 /**
  * StartScan starts scanning a folder and returns the scan's number. Any scan
- * that is still running is cancelled and its results are dropped.
+ * that is still running is cancelled and its results are dropped. So are earlier
+ * results for the same drive, but those for other drives stay.
  */
 export function StartScan(path: string): $CancellablePromise<number> {
     return $Call.ByID(3757650262, path);

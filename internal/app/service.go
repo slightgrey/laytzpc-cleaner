@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -39,23 +40,39 @@ type ScanService struct {
 	core *Core
 	host Host
 
-	mu     sync.Mutex
-	number int // goes up with every scan, so old IDs can't be used by mistake
-	cancel context.CancelFunc
+	mu      sync.Mutex
+	number  int // goes up with every scan, so old IDs can't be used by mistake
+	cancel  context.CancelFunc
+	results map[string]scanned // the latest scan of each drive, such as `C:\`
+}
+
+type scanned struct {
+	number int
 	result *scanner.Result
 }
 
+func driveOf(root string) string { return strings.ToUpper(root[:3]) }
+
 // NewScanService creates the service.
-func NewScanService(core *Core) *ScanService { return &ScanService{core: core, host: core.host} }
+func NewScanService(core *Core) *ScanService {
+	return &ScanService{core: core, host: core.host, results: map[string]scanned{}}
+}
 
 // Info names the app.
 type Info struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	Name         string `json:"name"`
+	Version      string `json:"version"`
+	WindowsDrive string `json:"windowsDrive"` // such as `C:\`
 }
 
-// Info returns the app's name and version.
-func (s *ScanService) Info() Info { return Info{Name: appinfo.Name, Version: appinfo.Version} }
+// Info returns the app's name and version, and the drive that Windows is on.
+func (s *ScanService) Info() Info {
+	i := Info{Name: appinfo.Name, Version: appinfo.Version, WindowsDrive: `C:\`}
+	if folder, err := winapi.WindowsFolder(); err == nil && len(folder) >= 3 {
+		i.WindowsDrive = folder[:3]
+	}
+	return i
+}
 
 // Drive is a drive the user can scan.
 type Drive struct {
@@ -108,7 +125,8 @@ type ScanSummary struct {
 }
 
 // StartScan starts scanning a folder and returns the scan's number. Any scan
-// that is still running is cancelled and its results are dropped.
+// that is still running is cancelled and its results are dropped. So are earlier
+// results for the same drive, but those for other drives stay.
 func (s *ScanService) StartScan(path string) (int, error) {
 	root, err := scanner.ResolveRoot(path)
 	if err != nil {
@@ -121,7 +139,8 @@ func (s *ScanService) StartScan(path string) (int, error) {
 	}
 	s.number++
 	number := s.number
-	s.cancel, s.result = cancel, nil
+	s.cancel = cancel
+	delete(s.results, driveOf(root))
 	s.mu.Unlock()
 	go s.run(ctx, cancel, number, root)
 	return number, nil
@@ -153,7 +172,9 @@ func (s *ScanService) run(ctx context.Context, cancel context.CancelFunc, number
 	current := number == s.number
 	if current {
 		s.cancel = nil
-		s.result = result
+		if err == nil {
+			s.results[driveOf(root)] = scanned{number, result}
+		}
 	}
 	s.mu.Unlock()
 	if !current {
@@ -191,14 +212,16 @@ func (s *ScanService) CancelScan() {
 
 var errOldScan = errors.New("These results are out of date. Scan again to continue.")
 
-// Result returns the results of a scan, if they are still the current ones.
+// resultOf returns the results of a scan, if no newer scan replaced them.
 func (s *ScanService) resultOf(scan int) (*scanner.Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.result == nil || scan != s.number {
-		return nil, errOldScan
+	for _, r := range s.results {
+		if r.number == scan {
+			return r.result, nil
+		}
 	}
-	return s.result, nil
+	return nil, errOldScan
 }
 
 // FileQuery selects and sorts files.

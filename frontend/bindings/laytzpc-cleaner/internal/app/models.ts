@@ -147,6 +147,11 @@ export interface Found {
     "size": number;
     "notes": string[] | null;
     "bins": BinInfo[] | null;
+
+    /**
+     * the drive has a place for this
+     */
+    "here": boolean;
 }
 
 /**
@@ -167,6 +172,11 @@ export interface History {
 export interface Info {
     "name": string;
     "version": string;
+
+    /**
+     * such as `C:\`
+     */
+    "windowsDrive": string;
 }
 
 /**

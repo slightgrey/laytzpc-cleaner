@@ -30,11 +30,11 @@ export function Categories(): $CancellablePromise<$models.Category[] | null> {
 }
 
 /**
- * Check looks for files that can be cleaned. It changes nothing. Any earlier
- * preview stops being valid.
+ * Check looks for files that can be cleaned on one drive, such as `C:\`. It
+ * changes nothing. Any earlier preview stops being valid.
  */
-export function Check(): $CancellablePromise<$models.Preview | null> {
-    return $Call.ByID(3770277905);
+export function Check(drive: string): $CancellablePromise<$models.Preview | null> {
+    return $Call.ByID(3770277905, drive);
 }
 
 /**

@@ -59,7 +59,7 @@ function Projects({ developer }: { developer: DeveloperState }) {
   const sum = (rows: { id: number; size: number }[], chosen: ReadonlySet<number>) => rows.reduce((total, r) => total + (chosen.has(r.id) ? r.size : 0), 0);
   return (
     <>
-      <Section id="projects" title="Your project folders" about="Choose the folders that hold your projects. The app only searches inside these." action={
+      <Section id="projects" title="Your project folders" about="Choose the folders that hold your projects. The app only searches inside these, on any drive." action={
         <div className="flex gap-2">
           <Button disabled={busy || !folders} onClick={() => developer.changeFolders(api.pickProjectFolder())}>Add folder…</Button>
           <Button look="primary" disabled={busy || !usable} onClick={() => { setMoved(null); void developer.search(); }}>{finds ? "Search again" : "Search"}</Button>

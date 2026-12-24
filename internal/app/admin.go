@@ -129,7 +129,7 @@ func (s *CleanService) CheckAdmin() (*Preview, error) {
 	s.admin = admin{client: client, number: s.number, snapshot: snapshot}
 	p := &Preview{Number: s.number, Found: []Found{}}
 	for _, f := range found {
-		p.Found = append(p.Found, Found{Category: f.Category, Files: f.Files, Size: f.Size, Notes: append([]string{}, f.Notes...), Bins: []BinInfo{}})
+		p.Found = append(p.Found, Found{Category: f.Category, Files: f.Files, Size: f.Size, Notes: append([]string{}, f.Notes...), Bins: []BinInfo{}, Here: true})
 		for _, note := range f.Notes {
 			_ = s.core.log.Note(f.Category, note)
 		}

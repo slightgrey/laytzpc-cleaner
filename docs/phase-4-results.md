@@ -15,6 +15,7 @@ Tested on 24 December 2026 on Windows 11 Pro (build 26300), in the real app wind
 
 - **First-run screen:** what the app can remove and what it leaves alone. It appears once.
 - **History:** every cleanup of the last 30 days, with removed files, items left in place and the reasons. A cleanup that has no end in the log, such as after a crash, is marked as such.
+- **One menu for each drive**, added after your first test. A drive appears in the sidebar when its scan ends, and one drive is open at a time. Big files, Folders and Clean up only cover that drive. Clean up only shows what the drive can have.
 - **Dark mode** that follows Windows.
 - **Keyboard use:**
   - In Big files, the arrow keys, Page Up, Page Down, Home and End move between rows. Space selects a file. Left and right reach the buttons in a row.

@@ -48,6 +48,9 @@ type core struct {
 	decline *bool // whether the user says no to it
 }
 
+// testDrive is the drive of the temporary folder.
+func testDrive() string { return strings.ToUpper(os.TempDir()[:1]) + `:\` }
+
 // testCore is the whole app with its environment inside a temporary folder.
 func testCore(t *testing.T, h *fakeHost) *core {
 	t.Helper()
@@ -96,7 +99,7 @@ func TestCleanThroughTheService(t *testing.T) {
 	if err != nil || len(cats) != 7 {
 		t.Fatalf("got %+v, %v", cats, err)
 	}
-	p, err := s.Check()
+	p, err := s.Check(testDrive())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +122,7 @@ func TestCleanThroughTheService(t *testing.T) {
 		t.Fatal("refused requests must not change anything")
 	}
 	locked := c.old(t, "Temp", "locked.tmp")
-	if p, err = s.Check(); err != nil {
+	if p, err = s.Check(testDrive()); err != nil {
 		t.Fatal(err)
 	}
 	testutil.Lock(t, locked)
@@ -140,7 +143,7 @@ func TestDamagedSettingsBlockCleanup(t *testing.T) {
 	a := c.old(t, "Temp", "a.tmp")
 	testutil.File(t, 10, c.home, "Local", "LaytzPC Cleaner", "settings.json")
 	s, prefs := NewCleanService(c.Core), NewSettingsService(c.Core)
-	if _, err := s.Check(); err != errDamagedSettings {
+	if _, err := s.Check(testDrive()); err != errDamagedSettings {
 		t.Fatalf("got %v", err)
 	}
 	if v, err := prefs.Load(); err != nil || !v.Damaged {
@@ -149,7 +152,7 @@ func TestDamagedSettingsBlockCleanup(t *testing.T) {
 	if _, err := prefs.Reset(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Check(); err != nil {
+	if _, err := s.Check(testDrive()); err != nil {
 		t.Fatal(err)
 	}
 	if !testutil.Exists(a) {
@@ -168,7 +171,7 @@ func TestExcludeList(t *testing.T) {
 			t.Fatalf("got %+v, %v", v, err)
 		}
 	}
-	p, err := NewCleanService(c.Core).Check()
+	p, err := NewCleanService(c.Core).Check(testDrive())
 	if err != nil || p.Found[0].Files != 0 {
 		t.Fatalf("got %+v, %v", p, err)
 	}
@@ -191,7 +194,7 @@ func TestRecycleThroughTheService(t *testing.T) {
 	}
 	scans := NewScanService(c.Core)
 	s := NewRecycleService(c.Core, scans)
-	sum := scanned(t, scans, h, root)
+	sum := scanNow(t, scans, h, root)
 	page, err := scans.Files(sum.Scan, FileQuery{Sort: "name", Ascending: true}, 0, 10)
 	if err != nil || page.Total != 4 {
 		t.Fatalf("got %+v, %v", page, err)
@@ -239,7 +242,7 @@ func TestFilesThatCannotBeRecycledStay(t *testing.T) {
 	file := testutil.File(t, cl, root, "big.iso")
 	scans := NewScanService(c.Core)
 	s := NewRecycleService(c.Core, scans)
-	sum := scanned(t, scans, h, root)
+	sum := scanNow(t, scans, h, root)
 	plan, err := s.Prepare(sum.Scan, []int32{0})
 	if err != nil {
 		t.Fatal(err)
@@ -259,7 +262,7 @@ func TestSyncedFilesGetAWarning(t *testing.T) {
 	testutil.File(t, cl, root, "b.mp4")
 	c.synced = func() []string { return []string{filepath.Join(root, "OneDrive")} }
 	scans := NewScanService(c.Core)
-	sum := scanned(t, scans, h, root)
+	sum := scanNow(t, scans, h, root)
 	plan, err := NewRecycleService(c.Core, scans).Prepare(sum.Scan, []int32{0, 1})
 	if err != nil || plan.Count != 2 || plan.Synced != 1 {
 		t.Fatalf("got %+v, %v", plan, err)
@@ -288,7 +291,7 @@ func TestAdminCategories(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	*c.decline = false
-	mine, err := s.Check() // the rest still works
+	mine, err := s.Check(testDrive()) // the rest still works
 	if err != nil || mine.Found[0].Files != 1 {
 		t.Fatalf("got %+v, %v", mine, err)
 	}
@@ -338,4 +341,28 @@ func mustCategories(t *testing.T, s *CleanService) []Category {
 		t.Fatal(err)
 	}
 	return list
+}
+
+func TestCheckIsForOneDrive(t *testing.T) {
+	c := testCore(t, &fakeHost{})
+	a := c.old(t, "Temp", "a.tmp")
+	s := NewCleanService(c.Core)
+	for _, bad := range []string{"", "C", "C:", `C:\Users`, `\\server\share\`, "*"} {
+		if p, err := s.Check(bad); err == nil {
+			t.Errorf("%q was accepted: %+v", bad, p)
+		}
+	}
+	other := `Q:\`
+	p, err := s.Check(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range p.Found {
+		if f.Files != 0 || len(f.Notes) != 0 || f.Here {
+			t.Errorf("found on another drive: %+v", f)
+		}
+	}
+	if r, err := s.Clean(p.Number, []string{"user-temp"}, false); err != nil || r.Freed != 0 || !testutil.Exists(a) {
+		t.Fatalf("got %+v, %v", r, err)
+	}
 }

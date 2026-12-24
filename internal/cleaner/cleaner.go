@@ -70,6 +70,7 @@ type Found struct {
 	Size     int64
 	Notes    []string // things the user should know, such as a running browser
 	Bins     []safety.BinContents
+	Here     bool // there is a place for this on the drive that was asked for
 
 	scopes  []scope
 	entries []entry // a folder always comes after everything inside it
@@ -125,8 +126,14 @@ func (e *Engine) deleter() (*safety.Deleter, error) {
 	return &safety.Deleter{Guard: e.Guard, Excludes: safety.NewExcludes(paths)}, nil
 }
 
-// Scan finds what could be cleaned. It changes nothing.
+// Scan finds what could be cleaned on every drive. It changes nothing.
 func (e *Engine) Scan(ctx context.Context, ids []string, progress *Progress) (*Preview, error) {
+	return e.ScanDrive(ctx, ids, "", progress)
+}
+
+// ScanDrive is like Scan, but only for one drive, such as `C:\`. An empty drive
+// means all of them.
+func (e *Engine) ScanDrive(ctx context.Context, ids []string, drive string, progress *Progress) (*Preview, error) {
 	d, err := e.deleter()
 	if err != nil {
 		return nil, err
@@ -140,9 +147,9 @@ func (e *Engine) Scan(ctx context.Context, ids []string, progress *Progress) (*P
 		}
 		f := &Found{Category: known[i]}
 		if id == RecycleBin {
-			e.scanBins(f)
+			e.scanBins(f, drive)
 		} else {
-			e.scanRules(ctx, f, d, progress)
+			e.scanRules(ctx, f, d, drive, progress)
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -152,8 +159,15 @@ func (e *Engine) Scan(ctx context.Context, ids []string, progress *Progress) (*P
 	return p, nil
 }
 
-func (e *Engine) scanBins(f *Found) {
+// isOn reports whether a path is on a drive. An empty drive means any.
+func isOn(path, drive string) bool { return drive == "" || strings.EqualFold(path[:3], drive) }
+
+func (e *Engine) scanBins(f *Found, only string) {
 	for _, drive := range e.Drives() {
+		if !isOn(drive, only) {
+			continue
+		}
+		f.Here = true
 		c, err := e.Bin.Contents(drive)
 		if err != nil {
 			f.Notes = append(f.Notes, fmt.Sprintf("The Recycle Bin on %s couldn't be read.", drive))
@@ -167,7 +181,7 @@ func (e *Engine) scanBins(f *Found) {
 	}
 }
 
-func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, progress *Progress) {
+func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, drive string, progress *Progress) {
 	now := time.Now()
 	if p := e.Prepare[f.Category.ID]; p != nil {
 		if reason := p.Ready(); reason != "" {
@@ -178,7 +192,10 @@ func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, pro
 	}
 	for _, rule := range rulesOf(e.Rules, f.Category.ID) {
 		if note := e.runningNote(&rule); note != "" {
-			f.Notes = append(f.Notes, note)
+			if e.anyOn(&rule, drive) {
+				f.Here = true
+				f.Notes = append(f.Notes, note)
+			}
 			continue
 		}
 		for _, loc := range rule.Locations {
@@ -187,15 +204,24 @@ func (e *Engine) scanRules(ctx context.Context, f *Found, d *safety.Deleter, pro
 				f.Notes = append(f.Notes, note)
 				_ = e.Log.Note(rule.Category, note) // a scan changes nothing, so it can go on
 			}
-			if base == "" {
+			if base == "" || !isOn(base, drive) {
 				continue
 			}
+			f.Here = true
 			f.scopes = append(f.scopes, scope{safety.Scope{Base: base, Match: loc.Match}, &rule})
 			w := walker{ctx: ctx, found: f, deleter: d, scope: len(f.scopes) - 1, mayContain: loc.MayContain, now: now,
 				progress: progress, buf: make([]byte, winapi.DirBufferSize), seen: map[[16]byte]bool{}}
 			w.walk(base, "")
 		}
 	}
+}
+
+// anyOn reports whether a rule has a location on the drive.
+func (e *Engine) anyOn(rule *rules.Rule, drive string) bool {
+	return slices.ContainsFunc(rule.Locations, func(loc rules.Location) bool {
+		base, _ := e.base(loc)
+		return base != "" && isOn(base, drive)
+	})
 }
 
 // base finds a location on this PC. An empty base means there is nothing to

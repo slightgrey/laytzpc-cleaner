@@ -3,7 +3,7 @@ import { api, type FolderRow, type ScanSummary } from "../api";
 import { icons } from "../components/icons";
 import { ItemActions } from "../components/ItemActions";
 import { Bar, Heading, Notice } from "../components/ui";
-import { errorText, formatCount, formatSize } from "../lib/format";
+import { driveOf, errorText, formatCount, formatSize, scannedPart } from "../lib/format";
 import { flatten, parentOf, type Loaded } from "../lib/tree";
 import { useRows } from "../lib/useRows";
 
@@ -61,7 +61,7 @@ export function Folders({ summary }: { summary: ScanSummary }) {
 
   return (
     <div className="flex h-full flex-col gap-4 px-8 pt-8 pb-6">
-      <Heading title="Folders">Largest first. Sizes include everything inside each folder.</Heading>
+      <Heading title={`Folders on drive ${driveOf(summary.root)}`}>Largest first. Sizes include everything inside each folder. {scannedPart(summary.root)}</Heading>
       {error != null && <Notice tone="danger">{errorText(error)}</Notice>}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-line bg-surface">
         <div role="tree" aria-label="Folders. Use the arrow keys to move, open and close." onKeyDown={onTreeKey} className="relative" style={{ height: rows.getTotalSize() }}>

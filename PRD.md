@@ -301,7 +301,7 @@ Duplicate finder, treemap view, low-disk notifications, Filipino translation.
 
 ## 7. Screens
 
-1. **Home:** drives with used and free space, "Scan" and "Clean up" buttons ("Clean up" is hidden until Phase 2A)
+1. **Home:** drives with used and free space, "Scan" and "Clean up" buttons ("Clean up" is hidden until Phase 2A). Each scanned drive is a menu item that opens, one at a time, to Big Files, Folders and Clean Up, which only cover that drive.
 2. **Big Files:** filters and table
 3. **Folders:** size tree
 4. **Clean Up:** category cards with size, label and explanation (Phase 2A; admin categories in Phase 2B)

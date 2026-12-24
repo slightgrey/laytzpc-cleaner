@@ -7,7 +7,7 @@ import { formatCount, formatSize } from "../lib/format";
 import type { Cleanup } from "../lib/useCleanup";
 import { useNewView } from "../lib/view";
 
-export function CleanUp({ cleanup }: { cleanup: Cleanup }) {
+export function CleanUp({ cleanup, windowsDrive }: { cleanup: Cleanup; windowsDrive: string }) {
   const { stage, error, setError, check } = cleanup;
   const [previewing, setPreviewing] = useState(false);
   useNewView(String(previewing));
@@ -24,7 +24,7 @@ export function CleanUp({ cleanup }: { cleanup: Cleanup }) {
       ) : previewing && stage === "ready" ? (
         <Preview cleanup={cleanup} onBack={() => setPreviewing(false)} />
       ) : (
-        <Cards cleanup={cleanup} onPreview={() => setPreviewing(true)} />
+        <Cards cleanup={cleanup} windowsDrive={windowsDrive} onPreview={() => setPreviewing(true)} />
       )}
     </div>
   );
@@ -35,19 +35,22 @@ function amount(category: Category, finding: Finding) {
   return `${formatCount(finding.files, category.id === recycleBin ? "item" : "file")}`;
 }
 
-function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void }) {
-  const { stage, categories, found, selection, check, checkAdmin, adminError } = cleanup;
-  const admin = categories.filter((c) => c.admin);
+function Cards({ cleanup, windowsDrive, onPreview }: { cleanup: Cleanup; windowsDrive: string; onPreview: () => void }) {
+  const { drive, stage, categories, found, selection, check, checkAdmin, adminError } = cleanup;
+  // Only what this drive can have is shown, which is known after the check.
+  const admin = categories.filter((c) => c.admin && drive === windowsDrive);
+  const own = categories.filter((c) => !c.admin && (found.get(c.id)?.here || !!found.get(c.id)?.notes.length));
   const checked = admin.some((c) => found.has(c.id));
   const total = selection.size + (selection.bin?.size ?? 0);
   return (
     <>
-      <Heading title="Clean up" aside={<Button onClick={check} disabled={stage === "checking"}>Check again</Button>}>
-        Choose what to clean. You'll see what is in it before anything is deleted.
+      <Heading title={`Clean up drive ${drive}`} aside={<Button onClick={check} disabled={stage === "checking"}>Check again</Button>}>
+        Only files on drive {drive} are included. You'll see what is in each item before anything is deleted.{drive !== windowsDrive && ` Windows and most apps keep their temporary files on drive ${windowsDrive}, so there is less to clean here.`}
       </Heading>
-      {stage === "checking" && <Working {...cleanup} title="Checking what can be cleaned" done="found" />}
-      <CategoryList cleanup={cleanup} categories={categories.filter((c) => !c.admin)} />
-      {admin.length > 0 && (
+      {stage === "checking" && <Working {...cleanup} title={`Checking drive ${drive}`} done="found" />}
+      {own.length > 0 && <CategoryList cleanup={cleanup} categories={own} />}
+      {stage === "ready" && own.length === 0 && admin.length === 0 && <p className="rounded-lg border border-line bg-surface px-5 py-6 text-quiet">This app has nothing to clean on drive {drive}. Scan it to find big files instead.</p>}
+      {admin.length > 0 && stage !== "start" && (
         <section aria-labelledby="admin" className="flex flex-col gap-3">
           <div className="flex items-end justify-between gap-6">
             <div>
@@ -103,13 +106,13 @@ function CategoryList({ cleanup, categories }: { cleanup: Cleanup; categories: C
 }
 
 function Preview({ cleanup, onBack }: { cleanup: Cleanup; onBack: () => void }) {
-  const { selection, found, clean } = cleanup;
+  const { drive, selection, found, clean } = cleanup;
   const [asking, setAsking] = useState<"" | "files" | "bin">("");
   const { bin, files, size } = selection;
   const next = () => (bin ? setAsking("bin") : void clean(false));
   return (
     <>
-      <Heading title="Preview" aside={<Button onClick={onBack}>Back</Button>}>
+      <Heading title={`Preview for drive ${drive}`} aside={<Button onClick={onBack}>Back</Button>}>
         Only what is listed here will be deleted. Files that change or are in use by then are skipped.
       </Heading>
       <ul className="flex flex-col gap-3">
@@ -124,7 +127,7 @@ function Preview({ cleanup, onBack }: { cleanup: Cleanup; onBack: () => void }) 
         <Button look="primary" onClick={() => (files > 0 ? setAsking("files") : setAsking("bin"))}>Clean up…</Button>
       </Footer>
       {asking === "files" && (
-        <Dialog title={`Delete ${formatCount(files, "file")}?`} onCancel={() => setAsking("")} actions={<Button look="danger" onClick={next}>Delete {formatSize(size)}</Button>}>
+        <Dialog title={`Delete ${formatCount(files, "file")} from drive ${drive}?`} onCancel={() => setAsking("")} actions={<Button look="danger" onClick={next}>Delete {formatSize(size)}</Button>}>
           <p>These files are <strong>deleted permanently</strong>. They don't go to the Recycle Bin, because that wouldn't free any space.</p>
           <ul className="list-disc pl-5 text-quiet">
             {selection.categories.filter((c) => c.id !== recycleBin).map((c) => <li key={c.id}>{c.name}: {formatSize(found.get(c.id)!.size)}</li>)}
@@ -132,7 +135,7 @@ function Preview({ cleanup, onBack }: { cleanup: Cleanup; onBack: () => void }) 
         </Dialog>
       )}
       {asking === "bin" && bin && (
-        <Dialog title="Empty the Recycle Bin?" onCancel={() => setAsking("")} actions={<>
+        <Dialog title={`Empty the Recycle Bin of drive ${drive}?`} onCancel={() => setAsking("")} actions={<>
           {files > 0 && <Button onClick={() => clean(false)}>Leave it, clean the rest</Button>}
           <Button look="danger" onClick={() => clean(true)}>Empty Recycle Bin</Button>
         </>}>
@@ -182,7 +185,7 @@ function PreviewCategory({ category, finding }: { category: Category; finding: F
 }
 
 function Results({ cleanup }: { cleanup: Cleanup }) {
-  const { results, categories, check } = cleanup;
+  const { drive, results, categories, check } = cleanup;
   if (!results) return null;
   const skipped = results.reports.reduce((sum, r) => sum + r.skipped, 0);
   return (
@@ -193,7 +196,7 @@ function Results({ cleanup }: { cleanup: Cleanup }) {
       {results.problem && <Notice tone="danger">{results.problem}</Notice>}
       <p role="status">
         <strong className="block font-display text-3xl font-semibold tabular-nums">{formatSize(results.freed)}</strong>
-        <span className="text-quiet">freed on this PC</span>
+        <span className="text-quiet">freed on drive {drive}</span>
       </p>
       <ul className="flex flex-col gap-3">
         {results.reports.map((r) => (

@@ -18,7 +18,7 @@ func TestHistoryMatchesTheResults(t *testing.T) {
 	if past, err := h.Load(); err != nil || len(past.Cleanups) != 0 {
 		t.Fatalf("got %+v, %v", past, err)
 	}
-	p, err := s.Check()
+	p, err := s.Check(testDrive())
 	if err != nil {
 		t.Fatal(err)
 	}

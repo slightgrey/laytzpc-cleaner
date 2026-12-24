@@ -3,7 +3,7 @@ import type { Category } from "../api";
 import { combine, recycleBin, select, type Finding } from "./cleanup";
 
 const category = (id: string): Category => ({ id, name: id, description: "", safe: true, defaultEnabled: true, admin: false });
-const finding = (id: string, files: number, size: number): [string, Finding] => [id, { category: id, files, size, notes: [], bins: [], preview: 1 }];
+const finding = (id: string, files: number, size: number): [string, Finding] => [id, { category: id, files, size, notes: [], bins: [], here: true, preview: 1 }];
 
 describe("select", () => {
   const categories = ["temp", "caches", "empty", recycleBin].map(category);

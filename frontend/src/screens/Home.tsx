@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { api, type Drive } from "../api";
+import { api, type Drive, type ScanSummary } from "../api";
 import { Bar, Button, Heading, Notice } from "../components/ui";
-import { errorText, formatSize } from "../lib/format";
+import { driveOf, errorText, formatCount, formatDuration, formatSize } from "../lib/format";
 
-export function Home({ busy, onScan, onCleanUp }: { busy: boolean; onScan: (path: string) => void; onCleanUp: () => void }) {
+interface HomeProps {
+  scans: ReadonlyMap<string, ScanSummary>;
+  scanning: boolean;
+  cleaning: string; // the drive that is being cleaned, or ""
+  onScan: (path: string) => void;
+  onCleanUp: (drive: string) => void;
+  onSkipped: (drive: string) => void;
+}
+
+export function Home({ scans, scanning, cleaning, onScan, onCleanUp, onSkipped }: HomeProps) {
   const [drives, setDrives] = useState<Drive[] | null>(null);
   const [removable, setRemovable] = useState(false);
   const [error, setError] = useState("");
@@ -26,13 +35,15 @@ export function Home({ busy, onScan, onCleanUp }: { busy: boolean; onScan: (path
 
   return (
     <div className="flex flex-col gap-6 p-8">
-      <Heading title="What's using your disk space?" aside={<div className="flex gap-2"><Button onClick={choose} disabled={busy}>Scan a folder…</Button><Button onClick={onCleanUp}>Clean up</Button></div>}>
-        Scan a drive to find its largest files and folders. Scanning only looks. It never changes or deletes anything.
+      <Heading title="What's using your disk space?" aside={<Button onClick={choose} disabled={scanning}>Scan a folder…</Button>}>
+        Scan a drive to see its largest files and folders. Every scanned drive gets its own menu on the left. Scanning only looks. It never changes or deletes anything.
       </Heading>
       {error && <Notice tone="danger" action={<Button onClick={() => { setError(""); load(); }}>Try again</Button>}>{error}</Notice>}
       <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
         {shown.map((d) => {
-          const letter = d.root.slice(0, 2);
+          const letter = driveOf(d.root);
+          const scan = scans.get(letter);
+          const again = scan && scan.root.length === 3 ? "Scan again" : "Scan";
           const used = d.total - d.free;
           return (
             <li key={d.root} className="grid grid-cols-[1fr_auto] items-center gap-x-8 gap-y-3 px-5 py-4">
@@ -45,11 +56,20 @@ export function Home({ busy, onScan, onCleanUp }: { busy: boolean; onScan: (path
                   <span className="text-quiet"> of {formatSize(d.total)}</span>
                 </p>
               </div>
-              <Button look="primary" className="row-span-2" disabled={busy} onClick={() => onScan(d.root)} aria-label={`Scan ${letter}`}>Scan</Button>
+              <div className="row-span-2 flex gap-2">
+                <Button disabled={cleaning !== "" && cleaning !== letter} title={cleaning && cleaning !== letter ? `Wait until drive ${cleaning} is done.` : undefined} onClick={() => onCleanUp(letter)} aria-label={`Clean up ${letter}`}>Clean up</Button>
+                <Button look="primary" disabled={scanning} onClick={() => onScan(d.root)} aria-label={`${again} ${letter}`}>{again}</Button>
+              </div>
               <div className="flex items-center gap-3">
                 <Bar part={used} whole={d.total} />
                 <span className="shrink-0 text-xs tabular-nums text-quiet">{formatSize(used)} used</span>
               </div>
+              {scan && (
+                <p className="col-span-2 text-xs break-words text-quiet">
+                  {scan.incomplete ? "Incomplete scan" : scan.root.length > 3 ? `Scanned ${scan.root}` : "Scanned"}: {formatCount(scan.files, "file")}, {formatSize(scan.sizeOnDisk)} on disk, in {formatDuration(scan.seconds)}.{" "}
+                  {scan.skipped > 0 && <button type="button" className="rounded font-medium text-accent hover:underline" onClick={() => onSkipped(letter)}>{formatCount(scan.skipped, "folder")} not read</button>}
+                </p>
+              )}
             </li>
           );
         })}

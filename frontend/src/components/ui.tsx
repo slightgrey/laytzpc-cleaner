@@ -67,7 +67,7 @@ export function Heading({ title, children, aside }: { title: string; children?: 
     <header className="flex items-end justify-between gap-6">
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">{title}</h1>
-        {children && <p className="mt-1 max-w-[70ch] text-quiet">{children}</p>}
+        {children && <p className="mt-1 max-w-[70ch] break-words text-quiet">{children}</p>}
       </div>
       {aside}
     </header>

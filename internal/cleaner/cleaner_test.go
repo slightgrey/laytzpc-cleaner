@@ -442,3 +442,30 @@ func TestCategoriesMatchThePRD(t *testing.T) {
 		}
 	}
 }
+
+func TestOneDrive(t *testing.T) {
+	p := newPC(t)
+	a := p.old(t, cl, "Temp", "a.tmp")
+	p.old(t, cl, "Google", "Chrome", "User Data", "Default", "Cache", "f_1")
+	p.running["chrome.exe"] = true
+	here := strings.ToUpper(a[:3])
+	p.bin.contents[`Y:\`] = safety.BinContents{Drive: `Y:\`, Items: 9, Size: 900}
+	scan := func(drive string) map[string]*Found {
+		preview, err := p.ScanDrive(context.Background(), []string{"user-temp", "browser-caches", RecycleBin}, drive, new(Progress))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return map[string]*Found{"temp": preview.Found[0], "browser": preview.Found[1], "bin": preview.Found[2]}
+	}
+	f := scan(strings.ToLower(here))
+	if f["temp"].Files != 1 || !f["temp"].Here || len(f["browser"].Notes) != 1 || !f["browser"].Here || f["bin"].Files != 0 || f["bin"].Here {
+		t.Errorf("this drive: got %+v, %+v, %+v", f["temp"], f["browser"], f["bin"])
+	}
+	f = scan(`Y:\`)
+	if f["temp"].Files != 0 || f["temp"].Here || len(f["browser"].Notes) != 0 || f["browser"].Here {
+		t.Errorf("another drive: got %+v, %+v", f["temp"], f["browser"])
+	}
+	if b := f["bin"]; b.Files != 9 || len(b.Bins) != 1 || b.Bins[0].Drive != `Y:\` || !b.Here {
+		t.Errorf("another drive's bin: got %+v", b)
+	}
+}

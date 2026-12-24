@@ -23,7 +23,7 @@ func (h *fakeHost) ChooseFolder(string) (string, error) { return h.answer, nil }
 func (h *fakeHost) ChooseFile(string) (string, error)   { return h.answer, nil }
 func (h *fakeHost) CopyText(text string) bool           { h.copied = text; return true }
 
-func scanned(t *testing.T, s *ScanService, h *fakeHost, root string) *ScanSummary {
+func scanNow(t *testing.T, s *ScanService, h *fakeHost, root string) *ScanSummary {
 	t.Helper()
 	number, err := s.StartScan(root)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestScanThroughTheService(t *testing.T) {
 	testutil.File(t, 1, root, "small.txt")
 	h := &fakeHost{finished: make(chan ScanFinished, 1)}
 	s := NewScanService(testCore(t, h).Core)
-	sum := scanned(t, s, h, root)
+	sum := scanNow(t, s, h, root)
 	if sum.Files != 2 || sum.Folders != 2 || sum.Incomplete {
 		t.Fatalf("got %+v", sum)
 	}
@@ -65,7 +65,7 @@ func TestScanThroughTheService(t *testing.T) {
 
 	// IDs from an earlier scan must never point at files in a newer one.
 	old := Item{Scan: sum.Scan, ID: page.Rows[0].ID}
-	scanned(t, s, h, root)
+	scanNow(t, s, h, root)
 	if err := s.CopyPath(old); err != errOldScan {
 		t.Fatalf("got %v", err)
 	}
@@ -81,7 +81,7 @@ func TestPagesAreLimited(t *testing.T) {
 	}
 	h := &fakeHost{finished: make(chan ScanFinished, 1)}
 	s := NewScanService(testCore(t, h).Core)
-	sum := scanned(t, s, h, root)
+	sum := scanNow(t, s, h, root)
 	page, err := s.Files(sum.Scan, FileQuery{}, 0, 1<<30)
 	if err != nil || len(page.Rows) != maxPage || page.Total != maxPage+5 {
 		t.Fatalf("got %d of %d, %v", len(page.Rows), page.Total, err)
@@ -94,5 +94,32 @@ func TestErrorsSayWhatToDo(t *testing.T) {
 		if _, err := s.StartScan(path); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v", path, err)
 		}
+	}
+}
+
+func TestEachDriveKeepsItsScan(t *testing.T) {
+	root := testutil.Dir(t)
+	testutil.File(t, 1, root, "a.txt")
+	h := &fakeHost{finished: make(chan ScanFinished, 1)}
+	s := NewScanService(testCore(t, h).Core)
+	first := scanNow(t, s, h, root)
+	// Tests have no second drive, so this one is made up.
+	r, err := s.resultOf(first.Scan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.results[`Q:\`] = scanned{99, r}
+	second := scanNow(t, s, h, root)
+	if _, err := s.Files(99, FileQuery{}, 0, 10); err != nil {
+		t.Errorf("scanning one drive dropped another: %v", err)
+	}
+	if _, err := s.Files(second.Scan, FileQuery{}, 0, 10); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.Files(first.Scan, FileQuery{}, 0, 10); err != errOldScan {
+		t.Errorf("got %v", err)
+	}
+	if len(s.results) != 2 {
+		t.Errorf("got %d results", len(s.results))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -103,6 +104,7 @@ type Found struct {
 	Size     int64     `json:"size"`
 	Notes    []string  `json:"notes"`
 	Bins     []BinInfo `json:"bins"`
+	Here     bool      `json:"here"` // the drive has a place for this
 }
 
 // Preview describes everything that could be cleaned.
@@ -143,11 +145,15 @@ func (s *CleanService) begin() (context.Context, func()) {
 	}
 }
 
-// Check looks for files that can be cleaned. It changes nothing. Any earlier
-// preview stops being valid.
-func (s *CleanService) Check() (*Preview, error) {
+// Check looks for files that can be cleaned on one drive, such as `C:\`. It
+// changes nothing. Any earlier preview stops being valid.
+func (s *CleanService) Check(drive string) (*Preview, error) {
 	if s.core.problem != nil {
 		return nil, s.core.problem
+	}
+	// Without this, an empty drive would mean all of them.
+	if len(drive) != 3 || filepath.VolumeName(drive)+`\` != drive {
+		return nil, errors.New("Choose a drive on the Home screen first.")
 	}
 	if !s.core.busy.TryLock() {
 		return nil, errBusy
@@ -165,7 +171,7 @@ func (s *CleanService) Check() (*Preview, error) {
 	}
 	progress := new(cleaner.Progress)
 	stop := s.core.watch(progress)
-	p, err := s.core.engine.Scan(ctx, ids, progress)
+	p, err := s.core.engine.ScanDrive(ctx, ids, drive, progress)
 	stop()
 	if err != nil {
 		return nil, cleanError(err)
@@ -187,7 +193,7 @@ func (s *CleanService) hold(p *cleaner.Preview, latest *int) *Preview {
 func found(p *cleaner.Preview) []Found {
 	list := []Found{}
 	for _, f := range p.Found {
-		row := Found{Category: f.Category.ID, Files: f.Files, Size: f.Size, Notes: append([]string{}, f.Notes...), Bins: []BinInfo{}}
+		row := Found{Category: f.Category.ID, Files: f.Files, Size: f.Size, Notes: append([]string{}, f.Notes...), Bins: []BinInfo{}, Here: f.Here}
 		for _, b := range f.Bins {
 			row.Bins = append(row.Bins, BinInfo(b))
 		}

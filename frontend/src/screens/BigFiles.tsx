@@ -3,7 +3,7 @@ import { api, type FilePage, type FileQuery, type FileRow, type RecyclePlan, typ
 import { ItemActions } from "../components/ItemActions";
 import { RecycleDialog } from "../components/RecycleDialog";
 import { Button, Heading, Notice, Select } from "../components/ui";
-import { errorText, formatCount, formatDate, formatSize, kinds, lengthDiffers } from "../lib/format";
+import { driveOf, errorText, formatCount, formatDate, formatSize, kinds, lengthDiffers, scannedPart } from "../lib/format";
 import { usePagedList } from "../lib/usePagedList";
 import { useRows } from "../lib/useRows";
 import { useKeptFocus } from "../lib/view";
@@ -83,7 +83,9 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
 
   return (
     <div className="flex h-full flex-col gap-4 px-8 pt-8 pb-6">
-      <Heading title="Big files" aside={list?.first && <p className="tabular-nums text-quiet" role="status">{formatCount(list.total, "file")}, {formatSize(list.first.sizeOnDisk)} on disk</p>} />
+      <Heading title={`Big files on drive ${driveOf(summary.root)}`} aside={list?.first && <p className="tabular-nums text-quiet" role="status">{formatCount(list.total, "file")}, {formatSize(list.first.sizeOnDisk)} on disk</p>}>
+        {scannedPart(summary.root)}
+      </Heading>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-quiet">
           Search by name

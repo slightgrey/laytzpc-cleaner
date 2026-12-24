@@ -21,6 +21,12 @@ export function formatCount(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
+/** "C:" for any path on that drive. */
+export const driveOf = (path: string): string => path.slice(0, 2).toUpperCase();
+
+/** Says which folder was scanned, or nothing if it was a whole drive. */
+export const scannedPart = (root: string): string => (root.length > 3 ? `Only the folder you scanned: ${root}` : "");
+
 export function formatDate(ms: number): string {
   if (!ms) return "Unknown";
   return new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });

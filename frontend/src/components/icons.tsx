@@ -10,6 +10,7 @@ function Icon({ children }: { children: ReactNode }) {
 
 export const icons = {
   home: <Icon><path d="M3 9.5 10 3.5l7 6M5 8.5V16h10V8.5" /></Icon>,
+  drive: <Icon><path d="M3 11.5 5 4.5h10l2 7v4H3zM3 11.5h14M13.5 13.5h.5" /></Icon>,
   files: <Icon><path d="M5 2.5h6.5L15.5 6.5v11H5zM11 2.5V7h4.5" /></Icon>,
   folders: <Icon><path d="M2.5 5h5l1.5 2h8.5v8.5h-15z" /></Icon>,
   clean: <Icon><path d="M4 6h12M8 6V3.5h4V6M5.5 6l.8 11h7.4l.8-11M8.5 9v5M11.5 9v5" /></Icon>,

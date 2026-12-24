@@ -78,7 +78,7 @@ func TestDeveloperCleanup(t *testing.T) {
 		t.Fatalf("got %+v, %v", p, err)
 	}
 	// A check on the Clean Up screen must not end this preview.
-	if _, err := clean.Check(); err != nil {
+	if _, err := clean.Check(testDrive()); err != nil {
 		t.Fatal(err)
 	}
 	if page, err := clean.Files(p.Number, "0", 0, 10); err != nil || page.Total != 1 || page.Rows[0].Path != index {
