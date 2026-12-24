@@ -469,7 +469,7 @@ func TestClosesWhenIdle(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	if IdleLimit != 10*time.Minute {
-		t.Error("the PRD asks for 10 minutes")
+		t.Error("the limit must be 10 minutes")
 	}
 }
 

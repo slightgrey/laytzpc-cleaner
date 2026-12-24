@@ -50,7 +50,7 @@ App (standard user)                        Helper (admin)
 ## Safety
 
 - The helper has its own copy of the rules, built in, and asks Windows where the Windows folder is. It ignores environment variables.
-- It uses the same engine and safety code as the rest of the app, so every check in PRD section 5 is repeated inside the helper.
+- It uses the same engine and safety code as the rest of the app, so every check in the [safety rules](safety-rules.md) is repeated inside the helper.
 - If an admin rule's folder turns out to be a link to somewhere else, the category is skipped.
 - A snapshot ID is random, works once, and stops working after a new scan or when the helper closes.
 - **The helper never writes files.** Logs live in a folder that any program of the user can change, so writing there as admin would be risky. The app writes them instead. The helper waits until each line is saved, and stops if one can't be.

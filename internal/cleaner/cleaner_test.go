@@ -430,7 +430,7 @@ func TestRecycleBinCategory(t *testing.T) {
 	}
 }
 
-func TestCategoriesMatchThePRD(t *testing.T) {
+func TestCategoriesAreTheApprovedOnes(t *testing.T) {
 	want := map[string]bool{"user-temp": true, "display-caches": true, "crash-reports": true, "browser-caches": false, RecycleBin: false}
 	got := newPC(t).Categories()
 	if len(got) != len(want) {

@@ -1,6 +1,6 @@
 # Phase 1 plan: Scan only
 
-Covers tasks 1.1–1.21 in [TASKS.md](../TASKS.md). This phase contains no deletion code.
+This phase contains no deletion code.
 
 ## Confirmed versions
 
@@ -30,7 +30,7 @@ Pin Wails to v3.2.0 rather than `@latest`, so the build doesn't change unexpecte
 
 **UI connection.** One thin Wails service offers: list drives, start scan, cancel, get a page of files, get a folder's children, open in File Explorer. Progress is sent as an event a few times per second, not per file.
 
-**Long lists.** Use TanStack Virtual (`@tanstack/react-virtual`) so only visible rows are drawn. This is the only UI library planned beyond the PRD's stack.
+**Long lists.** Use TanStack Virtual (`@tanstack/react-virtual`) so only visible rows are drawn. This is the only UI library planned beyond the original plan.
 
 **Open in File Explorer.** Use the Windows function that selects a file, not a command line. This avoids problems with commas, `&` and quotes in names.
 
