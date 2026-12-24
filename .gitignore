@@ -1,6 +1,7 @@
 # Planning files, kept only on the developer's PC
 /PRD.md
 /TASKS.md
+/docs/phase-*.md
 
 # Go
 *.exe
