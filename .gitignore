@@ -1,0 +1,38 @@
+# Go
+*.exe
+*.exe~
+*.dll
+*.test
+*.out
+*.prof
+/vendor/
+
+# Build output
+/bin/
+/build/bin/
+/.task/
+
+# Frontend
+node_modules/
+/frontend/dist/
+/frontend/coverage/
+*.tsbuildinfo
+
+# Secrets and signing files
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Editors and Windows
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
