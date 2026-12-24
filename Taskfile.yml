@@ -69,40 +69,36 @@ tasks:
       CGO_ENABLED: '0'
 
   package:
-    summary: Builds an unsigned installer and portable zip into bin/unsigned, for testing only
+    summary: Builds an unsigned installer and portable zip into bin/unsigned. GitHub makes the signed ones, see docs/releasing.md.
     cmds:
-      - task: pack
+      - task: programs
+        vars: {TO: '{{.BIN_DIR}}/unsigned'}
+      - task: installer
         vars: {TO: '{{.BIN_DIR}}/unsigned'}
 
-  release:
-    summary: Builds and signs everything for a new version into bin/release. See docs/releasing.md.
-    preconditions:
-      - sh: '[ -n "$LAYTZPC_SIGN_THUMBPRINT" ]'
-        msg: Set LAYTZPC_SIGN_THUMBPRINT to the thumbprint of your code signing certificate.
-      - sh: '[ -f "$LAYTZPC_UPDATE_KEY" ]'
-        msg: Set LAYTZPC_UPDATE_KEY to your private update key file.
-    cmds:
-      - task: check
-      - task: pack
-        vars: {TO: '{{.BIN_DIR}}/release', SIGN: 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{.ROOT_DIR}}/build/sign.ps1"'}
-      - go run ./cmd/release describe "$LAYTZPC_UPDATE_KEY" "{{.BIN_DIR}}/release"
-
-  pack:
-    internal: true
+  programs:
+    summary: Builds every program that gets installed into TO/files
     deps: [build]
-    vars:
+    requires: {vars: [TO]}
+    vars: &pack
       VERSION: {sh: go run ./cmd/release version}
       NSIS: '{{.NSIS | default "C:/Program Files (x86)/NSIS/makensis.exe"}}'
-      SETUP: '{{.ROOT_DIR}}/{{.TO}}/{{.APP_NAME}}-{{.VERSION}}-setup.exe'
     cmds:
       - mkdir -p "{{.TO}}/files"
       - cp "{{.BIN_DIR}}/{{.APP_NAME}}.exe" "{{.BIN_DIR}}/{{.APP_NAME}}-helper.exe" "{{.TO}}/files/"
       - cp LICENSE "{{.TO}}/files/LICENSE.txt"
       - go run ./cmd/release notices "{{.TO}}/files/{{.APP_NAME}}.exe" "{{.TO}}/files/THIRD-PARTY-NOTICES.txt"
-      - '{{if .SIGN}}{{.SIGN}} "{{.TO}}/files/{{.APP_NAME}}.exe" "{{.TO}}/files/{{.APP_NAME}}-helper.exe"{{else}}echo "NOT SIGNED. For testing only."{{end}}'
       - >-
-        "{{.NSIS}}" -V2 -WX -DVERSION={{.VERSION}} "-DFROM={{.ROOT_DIR}}/{{.TO}}/files" "-DOUT={{.SETUP}}" {{if .SIGN}}'-DSIGN={{.SIGN}}'{{end}} build/windows/installer.nsi
-      - '{{if .SIGN}}{{.SIGN}} "{{.SETUP}}"{{end}}'
+        "{{.NSIS}}" -V2 -WX -DVERSION={{.VERSION}} "-DUNINSTALLER={{.ROOT_DIR | replace "/" "\\"}}\{{.TO | replace "/" "\\"}}\files\uninstall.exe" "-DOUT={{.ROOT_DIR}}/{{.TO}}/files/unused.tmp" build/windows/installer.nsi
+      - rm "{{.TO}}/files/unused.tmp"
+
+  installer:
+    summary: Puts the programs in TO/files, which may be signed by now, into an installer and a portable zip
+    requires: {vars: [TO]}
+    vars: *pack
+    cmds:
+      - >-
+        "{{.NSIS}}" -V2 -WX -DVERSION={{.VERSION}} "-DFROM={{.ROOT_DIR}}/{{.TO}}/files" "-DOUT={{.ROOT_DIR}}/{{.TO}}/{{.APP_NAME}}-{{.VERSION}}-setup.exe" build/windows/installer.nsi
       - go run ./cmd/release portable "{{.TO}}/files" "{{.TO}}"
 
   run:

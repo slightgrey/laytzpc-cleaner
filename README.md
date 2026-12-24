@@ -24,7 +24,7 @@ Download it from the [releases page](https://github.com/slightgrey/laytzpc-clean
 
 **Use the installer if you want to clean files that belong to Windows.** That part runs as admin. In Program Files, other programs can't replace it. In a normal folder they can.
 
-Windows may show a "Windows protected your PC" message for a new app that few people have downloaded yet. Check that the publisher is the one named on the releases page before you go on.
+Windows may show a "Windows protected your PC" message for a new app that few people have downloaded yet. Only go on if you got the file from the releases page above. For signed releases, the publisher must be **SignPath Foundation**. See the [code signing policy](#code-signing-policy).
 
 The app needs Microsoft Edge WebView2, which almost every PC already has. If yours doesn't, the app tells you and offers to open Microsoft's download page.
 
@@ -37,6 +37,18 @@ For the portable version, delete its folder and `%LOCALAPPDATA%\LaytzPC Cleaner`
 ## Privacy
 
 The app collects nothing and sends nothing, unless you turn on the update check. Its logs stay on your PC, and **they contain file names and paths**. Look through them before you share them. See the [privacy statement](PRIVACY.md).
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+## Code signing policy
+
+**Releases aren't signed yet.** The project plans to apply for this:
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- **Committers, reviewers and approvers:** [slightgrey](https://github.com/slightgrey). Changes from anyone else are reviewed before they are merged, and every release is approved by hand.
+- **Builds:** signed files are built by GitHub from the source code in this repository, never on someone's PC.
+- **Privacy:** see the [privacy statement](PRIVACY.md).
 
 ## Good to know
 

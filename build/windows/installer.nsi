@@ -1,6 +1,8 @@
-# The installer and uninstaller. "wails3 task package" builds them and passes
-# VERSION, FROM (the folder with the programs), OUT (the installer) and, for a
-# release, SIGN (the command that signs a file).
+# The installer and uninstaller. "wails3 task package" builds them in two steps,
+# because the uninstaller must be signed before it goes into the installer:
+#   1. with UNINSTALLER set, only to save the uninstaller there
+#   2. with FROM set to the folder with all programs, to make the installer
+# Both also need VERSION and OUT.
 #
 # Unlike most installers, this one never removes a folder with everything in it.
 # It only removes the files that it installed, by name.
@@ -34,8 +36,8 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "LaytzPC"
 VIAddVersionKey "LegalCopyright" "MIT License"
 
-!ifdef SIGN
-  !uninstfinalize '${SIGN} "%1"' = 0
+!ifdef UNINSTALLER
+  !uninstfinalize 'copy /y "%1" "${UNINSTALLER}"' = 0
 !endif
 
 !define MUI_ICON "icon.ico"
@@ -51,8 +53,10 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${NAME}"
 !define MUI_FINISHPAGE_RUN_FUNCTION RunAsUser
 !insertmacro MUI_PAGE_FINISH
-!insertmacro MUI_UNPAGE_CONFIRM
-!insertmacro MUI_UNPAGE_INSTFILES
+!ifdef UNINSTALLER
+  !insertmacro MUI_UNPAGE_CONFIRM
+  !insertmacro MUI_UNPAGE_INSTFILES
+!endif
 !insertmacro MUI_LANGUAGE "English"
 
 # Going through File Explorer starts the app without admin rights.
@@ -101,6 +105,9 @@ Function .onInit
 FunctionEnd
 
 Section
+!ifdef UNINSTALLER
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+!else
   SetShellVarContext all
   !insertmacro WaitUntilClosed
   SetOutPath "$INSTDIR"
@@ -108,7 +115,7 @@ Section
   File "${FROM}\${ID}-helper.exe"
   File "${FROM}\LICENSE.txt"
   File "${FROM}\THIRD-PARTY-NOTICES.txt"
-  WriteUninstaller "$INSTDIR\uninstall.exe"
+  File "${FROM}\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${ID}.exe"
   WriteRegStr HKLM "${KEY}" "DisplayName" "${NAME}"
   WriteRegStr HKLM "${KEY}" "DisplayVersion" "${VERSION}"
@@ -121,8 +128,10 @@ Section
   WriteRegDWORD HKLM "${KEY}" "NoRepair" 1
   SectionGetSize 0 $0
   WriteRegDWORD HKLM "${KEY}" "EstimatedSize" $0
+!endif
 SectionEnd
 
+!ifdef UNINSTALLER
 Function un.onInit
   SetRegView 64
   ${IfNot} ${FileExists} "$INSTDIR\${ID}.exe"
@@ -158,3 +167,4 @@ Section "Uninstall"
   RMDir "$INSTDIR" # only if it is empty
   DeleteRegKey HKLM "${KEY}"
 SectionEnd
+!endif

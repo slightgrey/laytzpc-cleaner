@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artifact configuration "programs". Copy it to SignPath; this copy is only for reference. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="LaytzPC Cleaner" product-version="${version}">
+      <include path="laytzpc-cleaner.exe" />
+      <include path="laytzpc-cleaner-helper.exe" />
+      <include path="uninstall.exe" />
+      <for-each>
+        <authenticode-sign description="LaytzPC Cleaner" />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

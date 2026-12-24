@@ -1,0 +1,115 @@
+# Builds the installer and the portable zip for a version tag such as v1.0.0.
+# SignPath signs them in two rounds, because the uninstaller must be signed
+# before it goes into the installer. A person approves each round.
+#
+# It publishes nothing. See docs/releasing.md for what to do with the result.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: # a trial run, never signed
+permissions:
+  actions: read
+  contents: read
+env:
+  TO: bin/package
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    env:
+      SIGN: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.4
+          cache: false # a release never uses files from an earlier run
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install Wails and NSIS
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          choco install nsis --version=3.13.0 --yes --no-progress
+      - name: Read the version
+        id: version
+        run: |
+          $version = go run ./cmd/release version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "The tag is $env:GITHUB_REF_NAME, but the app is version $version." }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Get-Content internal/update/publickey.txt)) { throw 'The update key is missing, so this version could never update itself. See docs/releasing.md.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: wails3 task check
+      - run: wails3 task programs TO=${{ env.TO }}
+
+      - name: Hand over the programs for signing
+        if: env.SIGN == 'true'
+        id: programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-programs
+          path: ${{ env.TO }}/files/*.exe
+          if-no-files-found: error
+          retention-days: 5
+      - name: Sign the programs
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: laytzpc-cleaner
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          output-artifact-directory: ${{ env.TO }}/files
+          wait-for-completion-timeout-in-seconds: 7200
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+
+      - run: wails3 task installer TO=${{ env.TO }}
+
+      - name: Hand over the installer for signing
+        if: env.SIGN == 'true'
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installer
+          path: ${{ env.TO }}/*-setup.exe
+          if-no-files-found: error
+          retention-days: 5
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: laytzpc-cleaner
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          output-artifact-directory: ${{ env.TO }}
+          wait-for-completion-timeout-in-seconds: 7200
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+
+      - name: Check every signature
+        if: env.SIGN == 'true'
+        run: |
+          $files = Get-ChildItem $env:TO -Recurse -Filter *.exe
+          if ($files.Count -ne 4) { throw "Found $($files.Count) programs instead of 4." }
+          foreach ($file in $files) {
+            $s = Get-AuthenticodeSignature $file.FullName
+            "$($file.Name): $($s.Status), $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate -or $s.SignerCertificate.Subject -notlike '*SignPath Foundation*') { throw "$($file.Name) isn't signed properly." }
+          }
+      - name: Keep the result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.SIGN == 'true' && 'release' || 'NOT-SIGNED' }}
+          path: |
+            ${{ env.TO }}/*-setup.exe
+            ${{ env.TO }}/*-portable.zip
+          if-no-files-found: error

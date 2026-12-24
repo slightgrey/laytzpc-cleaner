@@ -235,6 +235,7 @@ Everything is "Review first" and off by default.
 
 - [x] **5.1 Decide open or closed source,** then choose the license (§11).
 - [ ] **5.2 Get a code signing certificate.**
+  - Status: SignPath Foundation was chosen. The build is ready for it. Next: `docs/releasing.md`.
 - [x] **5.3 Build the installer and portable versions.**
   - Check: uninstalling removes the app and asks before removing settings and logs.
 - [ ] **5.4 Sign every executable,** including the elevated helper.

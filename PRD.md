@@ -216,7 +216,7 @@ All items are "Review first" and off by default.
 
 **Done when**
 - [ ] The installer and portable build both work on clean virtual machines
-- [ ] All executables, including the elevated helper, are signed
+- [ ] All executables, including the elevated helper, are signed. One exception, approved on 24 December 2026: the first release, 0.1.0, may be an unsigned pre-release that is clearly marked "not signed", because SignPath only accepts projects that already have a release
 - [ ] An update with a missing or invalid signature is refused
 - [ ] No update check happens unless the user turned it on
 - [ ] Uninstalling removes the app and asks before removing settings and logs
@@ -374,4 +374,4 @@ The number in brackets is the section 5 rule being tested.
 ## 11. Open questions
 
 - ~~Open source or closed source?~~ Decided on 24 December 2026: open source under the MIT license, with releases on GitHub.
-- Which code signing certificate? Decide before publishing. `docs/releasing.md` lists the options.
+- ~~Which code signing certificate?~~ Decided on 24 December 2026: SignPath Foundation. The steps are in `docs/releasing.md`.
