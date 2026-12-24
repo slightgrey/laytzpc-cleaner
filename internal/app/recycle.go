@@ -157,7 +157,7 @@ func (s *RecycleService) Move(number int) (*RecycleResults, error) {
 	out := &RecycleResults{Skipped: []PathRow{}}
 	for _, f := range files {
 		done := d.Recycle(f.item, s.core.recycler)
-		line := logger.Entry{Category: s.category, Path: f.item.Path, Size: f.item.SizeOnDisk, Result: logger.Recycled, Reason: done.Reason}
+		line := logger.Entry{Category: s.category, Path: f.item.Path, Size: f.item.SizeOnDisk, Items: 1, Result: logger.Recycled, Reason: done.Reason}
 		if done.Done {
 			out.Moved++
 			out.Size += f.item.SizeOnDisk
@@ -167,7 +167,7 @@ func (s *RecycleService) Move(number int) (*RecycleResults, error) {
 			out.Skipped = append(out.Skipped, PathRow{Path: f.item.Path, Size: f.item.SizeOnDisk, Reason: done.Reason})
 		}
 		if err := log.Write(line); err != nil {
-			out.Problem = "Stopped early because the log couldn't be written."
+			out.Problem = "Stopped early because the log couldn't be written. Check that your drive isn't full, then try again."
 			break
 		}
 	}

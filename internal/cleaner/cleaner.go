@@ -422,7 +422,7 @@ func (e *Engine) Clean(ctx context.Context, c *Confirmed, progress *Progress) (*
 	}
 	r.Cancelled = ctx.Err() != nil
 	if err != nil && !r.Cancelled {
-		problems = append(problems, "The cleanup stopped because its log couldn't be written.")
+		problems = append(problems, "The cleanup stopped because its log couldn't be written. Check that your drive isn't full, then check again.")
 	}
 	if closeErr := log.Close(r.Cancelled); closeErr != nil && err == nil {
 		problems = append(problems, "The end of the cleanup couldn't be written to the log.")
@@ -497,12 +497,13 @@ func (r *run) all(reason string) error {
 }
 
 func (r *run) record(path string, size, count int64, done logger.Result, out safety.Outcome) error {
-	line := logger.Entry{Category: cmp.Or(r.found.Log, r.found.Category.ID), Path: path, Size: size, Result: done, Reason: out.Reason}
+	line := logger.Entry{Category: cmp.Or(r.found.Log, r.found.Category.ID), Path: path, Size: size, Items: count, Result: done, Reason: out.Reason}
 	r.progress.Items.Add(count)
 	if out.Done {
 		r.report.Removed += count
 		r.report.Freed += out.Freed
 		r.progress.Bytes.Add(out.Freed)
+		line.Freed = out.Freed
 	} else {
 		line.Result = logger.Skipped
 		// A folder that kept a skipped file is not news of its own.

@@ -19,7 +19,7 @@ const (
 	SkipTooLarge   = "Windows can't put this file in the Recycle Bin, usually because it's too large. It was left in place. Delete it in File Explorer if you're sure."
 	SkipNoRoom     = "The Recycle Bin on this drive doesn't have enough room left. Windows would permanently delete older items to make space, so the file was left in place. Empty the Recycle Bin first."
 	SkipBinOff     = "Windows is set to delete files permanently instead of using the Recycle Bin, so the file was left in place."
-	SkipBinFailed  = "Windows couldn't move this file to the Recycle Bin. It was left in place."
+	SkipBinFailed  = "Windows couldn't move this file to the Recycle Bin. It was left in place. Close programs that use it, then try again."
 	SkipBinUnknown = "Windows didn't confirm that the file is in the Recycle Bin. Check the Recycle Bin before you continue."
 	SkipNotFile    = "Only files can be moved to the Recycle Bin here."
 )
@@ -429,7 +429,7 @@ func EmptyBin(bin Bin, shown BinContents) Outcome {
 		return skipped("The Recycle Bin is already empty.")
 	}
 	if err := bin.Empty(shown.Drive); err != nil {
-		return skipped("Windows couldn't empty the Recycle Bin.")
+		return skipped("Windows couldn't empty the Recycle Bin. Try again, or empty it from the desktop.")
 	}
 	return Outcome{Done: true, Freed: shown.Size}
 }

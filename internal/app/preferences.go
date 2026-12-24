@@ -18,21 +18,27 @@ func NewSettingsService(core *Core) *SettingsService { return &SettingsService{c
 // Preferences are the user's choices, as shown in Settings.
 type Preferences struct {
 	Excludes []string `json:"excludes"`
-	Damaged  bool     `json:"damaged"` // the file can't be read and must be reset
+	Damaged  bool     `json:"damaged"`  // the file can't be read and must be reset
+	Welcomed bool     `json:"welcomed"` // the first-run screen was read
 }
 
 func preferences(v settings.Settings, err error) (Preferences, error) {
 	switch {
 	case errors.Is(err, settings.ErrDamaged):
-		return Preferences{Excludes: []string{}, Damaged: true}, nil
+		return Preferences{Excludes: []string{}, Damaged: true, Welcomed: true}, nil
 	case err != nil:
 		return Preferences{}, errors.New("Your settings couldn't be saved. Check that your drive isn't full, then try again.")
 	}
-	return Preferences{Excludes: append([]string{}, v.Excludes...)}, nil
+	return Preferences{Excludes: append([]string{}, v.Excludes...), Welcomed: v.Welcomed}, nil
 }
 
 // Load returns the current settings.
 func (s *SettingsService) Load() (Preferences, error) { return preferences(s.core.settings.Load()) }
+
+// Welcome remembers that the user read the first-run screen.
+func (s *SettingsService) Welcome() (Preferences, error) {
+	return preferences(s.core.settings.Change(func(v *settings.Settings) { v.Welcomed = true }))
+}
 
 // Exclude asks the user for a file or folder and adds it to the exclude list.
 func (s *SettingsService) Exclude(folder bool) (Preferences, error) {

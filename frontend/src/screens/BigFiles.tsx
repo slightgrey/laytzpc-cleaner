@@ -1,11 +1,12 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useState, type KeyboardEvent } from "react";
 import { api, type FilePage, type FileQuery, type FileRow, type RecyclePlan, type RecycleResults, type ScanSummary } from "../api";
 import { ItemActions } from "../components/ItemActions";
 import { RecycleDialog } from "../components/RecycleDialog";
 import { Button, Heading, Notice, Select } from "../components/ui";
 import { errorText, formatCount, formatDate, formatSize, kinds, lengthDiffers } from "../lib/format";
 import { usePagedList } from "../lib/usePagedList";
+import { useRows } from "../lib/useRows";
+import { useKeptFocus } from "../lib/view";
 
 const MB = 1024 * 1024;
 const sizes: [string, string][] = [["0", "Any size"], [String(MB), "1 MB"], [String(10 * MB), "10 MB"], [String(100 * MB), "100 MB"], [String(500 * MB), "500 MB"], [String(1024 * MB), "1 GB"], [String(5120 * MB), "5 GB"]];
@@ -34,6 +35,7 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
   const [picked, setPicked] = useState<Picked>(new Map());
   const [plan, setPlan] = useState<RecyclePlan | null>(null);
   const [moved, setMoved] = useState<RecycleResults | null>(null);
+  useKeptFocus(`${picked.size === 0} ${moved === null} ${plan === null}`);
   const search = useDeferredValue(query.search);
   const [settled, setSettled] = useState(search);
   useEffect(() => {
@@ -43,18 +45,15 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
   const active = { ...query, search: settled };
   const list = usePagedList<FileRow, FilePage>(`${summary.scan} ${revision} ${JSON.stringify(active)}`, (offset, limit) => api.files(summary.scan, active, offset, limit));
   const [error, setError] = useState<unknown>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const count = Math.min(list?.total ?? 0, maxRows);
-  const rows = useVirtualizer({ count, getScrollElement: () => scroller.current, estimateSize: () => rowHeight, overscan: 12 });
-  const visible = rows.getVirtualItems();
-  const from = visible[0]?.index ?? 0;
-  const to = visible.at(-1)?.index ?? 0;
+  const { scroller, rows, from, to, active: activeRow, reset, onKeyDown, rowProps } = useRows(count, rowHeight);
   useEffect(() => {
     list?.want(from, to);
   }, [list, from, to]);
   useEffect(() => {
     // Newer WebView2 versions return a promise here, which an effect must not return.
     void scroller.current?.scrollTo({ top: 0 });
+    reset();
   }, [list]);
 
   const set = (change: Partial<FileQuery>) => onQuery({ ...query, ...change });
@@ -73,6 +72,12 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
     } catch (e) {
       setError(e);
     }
+  };
+  const onRowKey = (e: KeyboardEvent, index: number) => {
+    const file = list?.row(index);
+    if (e.key !== " " || e.target !== e.currentTarget || !file) return;
+    e.preventDefault();
+    if (canPick(file, picked)) pick(file, !picked.has(file.id));
   };
   const pickedSize = [...picked.values()].reduce((sum, size) => sum + size, 0);
 
@@ -111,9 +116,9 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
         />
       )}
       {problem != null && <Notice tone="danger" action={<Button onClick={() => { setError(null); list?.want(from, to); }}>Try again</Button>}>{errorText(problem)}</Notice>}
-      <div role="table" aria-label="Big files" aria-rowcount={list?.total ?? 0} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface">
+      <div role="grid" aria-label="Big files. Use the arrow keys to move, and Space to select." aria-rowcount={(list?.total ?? 0) + 1} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface">
         <div role="rowgroup" className="border-b border-line bg-raised [scrollbar-gutter:stable] overflow-hidden">
-          <div role="row" className={`${grid} h-10 text-xs font-semibold text-quiet`}>
+          <div role="row" aria-rowindex={1} className={`${grid} h-10 text-xs font-semibold text-quiet`}>
             <div role="columnheader"><span className="sr-only">Select</span></div>
             {columns.map(([key, title, className]) => {
               const on = query.sort === key;
@@ -128,11 +133,11 @@ export function BigFiles({ summary, revision, query, onQuery, onMoved }: { summa
             <div role="columnheader"><span className="sr-only">Actions</span></div>
           </div>
         </div>
-        <div ref={scroller} role="rowgroup" className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <div ref={scroller} role="rowgroup" tabIndex={-1} onKeyDown={onKeyDown} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           <div className="relative" style={{ height: rows.getTotalSize() }}>
-            {visible.map((v) => (
-              <div key={v.key} role="row" aria-rowindex={v.index + 1} className={`${grid} absolute inset-x-0 top-0 border-b border-line/60 hover:bg-raised`} style={{ height: rowHeight, transform: `translateY(${v.start}px)` }}>
-                <Row file={list?.row(v.index)} scan={summary.scan} picked={picked} onPick={pick} onError={setError} />
+            {rows.getVirtualItems().map((v) => (
+              <div key={v.key} role="row" aria-rowindex={v.index + 2} {...rowProps(v.index)} onKeyDown={(e) => onRowKey(e, v.index)} className={`${grid} absolute inset-x-0 top-0 border-b border-line/60 -outline-offset-2 hover:bg-raised`} style={{ height: rowHeight, transform: `translateY(${v.start}px)` }}>
+                <Row file={list?.row(v.index)} scan={summary.scan} picked={picked} tabIndex={v.index === activeRow ? 0 : -1} onPick={pick} onError={setError} />
               </div>
             ))}
           </div>
@@ -161,28 +166,31 @@ function Moved({ results, onClose }: { results: RecycleResults; onClose: () => v
   );
 }
 
-function Row({ file, scan, picked, onPick, onError }: { file: FileRow | undefined; scan: number; picked: Picked; onPick: (file: FileRow, on: boolean) => void; onError: (error: unknown) => void }) {
-  if (!file) return <><div role="cell" /><div role="cell" className="text-quiet">Loading…</div></>;
-  const on = picked.has(file.id);
-  const full = !on && picked.size >= maxPicked;
+function canPick(file: FileRow, picked: Picked) {
+  return !file.blocked && (picked.has(file.id) || picked.size < maxPicked);
+}
+
+function Row({ file, scan, picked, tabIndex, onPick, onError }: { file: FileRow | undefined; scan: number; picked: Picked; tabIndex: number; onPick: (file: FileRow, on: boolean) => void; onError: (error: unknown) => void }) {
+  if (!file) return <><div role="gridcell" /><div role="gridcell" className="text-quiet">Loading…</div></>;
+  const allowed = canPick(file, picked);
   return (
     <>
-      <div role="cell">
-        <input type="checkbox" className="block size-4 accent-accent disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Select ${file.name}`} aria-describedby={file.blocked ? `why-${file.id}` : undefined} title={file.blocked || (full ? "Move the files you already selected first." : undefined)} disabled={!!file.blocked || full} checked={on} onChange={(e) => onPick(file, e.target.checked)} />
+      <div role="gridcell">
+        <input type="checkbox" className="block size-4 accent-accent disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Select ${file.name}`} aria-describedby={file.blocked ? `why-${file.id}` : undefined} title={file.blocked || (!allowed ? "Move the files you already selected first." : undefined)} disabled={!allowed} tabIndex={tabIndex} data-control="select" checked={picked.has(file.id)} onChange={(e) => onPick(file, e.target.checked)} />
       </div>
-      <div role="cell" className="min-w-0 leading-tight">
+      <div role="gridcell" className="min-w-0 leading-tight">
         <span className="block truncate font-medium" title={file.name}>{file.name}</span>
         {file.blocked && <span id={`why-${file.id}`} className="block truncate text-xs text-quiet" title={file.blocked}>Can't be moved: {file.blocked}</span>}
       </div>
-      <div role="cell" className="truncate text-quiet" title={file.folder}>{file.folder}</div>
-      <div role="cell" className="text-right leading-tight tabular-nums">
+      <div role="gridcell" className="truncate text-quiet" title={file.folder}>{file.folder}</div>
+      <div role="gridcell" className="text-right leading-tight tabular-nums">
         {file.onlineOnly ? <span>Online only</span> : <span className="font-semibold">{formatSize(file.sizeOnDisk)}</span>}
         {(file.onlineOnly || lengthDiffers(file.size, file.sizeOnDisk)) && <span className="block text-xs text-quiet">{formatSize(file.size)} long</span>}
         {file.repeatLink && <span className="block text-xs text-quiet" title="Another name for a file that is already counted">Counted once</span>}
       </div>
-      <div role="cell">{kinds[file.kind] ?? "Other"}</div>
-      <div role="cell" className="tabular-nums text-quiet">{formatDate(file.modified)}</div>
-      <div role="cell"><ItemActions item={{ scan, id: file.id, folder: false }} name={file.name} onError={onError} /></div>
+      <div role="gridcell">{kinds[file.kind] ?? "Other"}</div>
+      <div role="gridcell" className="tabular-nums text-quiet">{formatDate(file.modified)}</div>
+      <div role="gridcell"><ItemActions item={{ scan, id: file.id, folder: false }} name={file.name} tabIndex={tabIndex} onError={onError} /></div>
     </>
   );
 }

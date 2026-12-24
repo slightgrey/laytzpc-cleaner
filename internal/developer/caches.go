@@ -65,7 +65,7 @@ func (c Cache) Clean(ctx context.Context, tools safety.Tools, d *safety.Deleter,
 	}
 	line.Result = logger.Running
 	if err := log.Write(line); err != nil {
-		return 0, "The log couldn't be written, so nothing was cleaned."
+		return 0, "The log couldn't be written, so nothing was cleaned. Check that your drive isn't full, then try again."
 	}
 	out, err := tools.Run(ctx, c.ID)
 	if err != nil {
@@ -76,7 +76,7 @@ func (c Cache) Clean(ctx context.Context, tools safety.Tools, d *safety.Deleter,
 	} else if after := c.Look(context.WithoutCancel(ctx), tools, d); after.Problem == "" {
 		freed = max(before.Size-after.Size, 0)
 	}
-	line.Result, line.Size, line.Reason = logger.Ran, freed, problem
+	line.Result, line.Size, line.Freed, line.Reason = logger.Ran, freed, freed, problem
 	if err := log.Write(line); err != nil && problem == "" {
 		problem = "The result couldn't be written to the log."
 	}
@@ -114,7 +114,7 @@ func folderSize(ctx context.Context, folder string) (int64, string) {
 	}
 	r, err := new(scanner.Scan).Run(ctx, folder)
 	if err != nil {
-		return 0, "Its cache folder couldn't be read."
+		return 0, "Its cache folder couldn't be read. Close programs that use it, then check again."
 	}
 	return r.TotalOnDisk(), ""
 }
@@ -181,7 +181,7 @@ func askDocker(ctx context.Context, tools safety.Tools, id safety.CommandID, row
 			continue
 		}
 		if err := row([]byte(line)); err != nil {
-			return "Docker's answer couldn't be read, so this was left alone."
+			return "Docker's answer couldn't be read, so this was left alone. Update Docker Desktop, then check again."
 		}
 	}
 	return ""

@@ -3,12 +3,14 @@
 
 import * as CleanService from "./cleanservice.js";
 import * as DeveloperService from "./developerservice.js";
+import * as HistoryService from "./historyservice.js";
 import * as RecycleService from "./recycleservice.js";
 import * as ScanService from "./scanservice.js";
 import * as SettingsService from "./settingsservice.js";
 export {
     CleanService,
     DeveloperService,
+    HistoryService,
     RecycleService,
     ScanService,
     SettingsService
@@ -28,9 +30,12 @@ export type {
     FolderPage,
     FolderRow,
     Found,
+    History,
     Info,
     Item,
     ModuleRow,
+    PastCleanup,
+    PastPart,
     PathPage,
     PathRow,
     Preferences,

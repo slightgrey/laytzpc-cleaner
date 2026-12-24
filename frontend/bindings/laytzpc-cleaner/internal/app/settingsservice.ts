@@ -41,3 +41,10 @@ export function Load(): $CancellablePromise<$models.Preferences> {
 export function Reset(): $CancellablePromise<$models.Preferences> {
     return $Call.ByID(555223116);
 }
+
+/**
+ * Welcome remembers that the user read the first-run screen.
+ */
+export function Welcome(): $CancellablePromise<$models.Preferences> {
+    return $Call.ByID(2396608599);
+}

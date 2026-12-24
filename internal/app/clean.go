@@ -126,7 +126,7 @@ func cleanError(err error) error {
 	case errors.Is(err, cleaner.ErrAlreadyUsed), errors.Is(err, cleaner.ErrNotConfirmed), errors.Is(err, cleaner.ErrUnknownCategory):
 		return errOldPreview
 	}
-	return fmt.Errorf("Nothing was removed: %w", err)
+	return fmt.Errorf("Something went wrong, so nothing was removed. Try again, or restart the app. Details: %w", err)
 }
 
 // begin makes the current work stoppable. The caller must hold core.busy.

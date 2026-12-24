@@ -5,16 +5,19 @@ import { Button, Notice } from "./components/ui";
 import { errorText, formatCount, formatDuration, formatSize } from "./lib/format";
 import { useCleanup } from "./lib/useCleanup";
 import { useDeveloper } from "./lib/useDeveloper";
+import { useKeptFocus, useNewView } from "./lib/view";
 import { BigFiles, defaultQuery } from "./screens/BigFiles";
 import { CleanUp } from "./screens/CleanUp";
 import { Developer } from "./screens/Developer";
 import { Folders } from "./screens/Folders";
+import { History } from "./screens/History";
 import { Home } from "./screens/Home";
 import { Scanning } from "./screens/Scanning";
 import { Settings } from "./screens/Settings";
 import { Skipped } from "./screens/Skipped";
+import { Welcome } from "./screens/Welcome";
 
-type Screen = "home" | "files" | "folders" | "skipped" | "cleanup" | "developer" | "settings";
+type Screen = "home" | "files" | "folders" | "skipped" | "cleanup" | "developer" | "history" | "settings";
 
 export default function App() {
   const [info, setInfo] = useState<Info | null>(null);
@@ -28,13 +31,18 @@ export default function App() {
   const [revision, setRevision] = useState(0); // goes up when files leave the results
   const cleanup = useCleanup();
   const developer = useDeveloper();
+  const [welcomed, setWelcomed] = useState<boolean | null>(null); // null until the settings are read
   const main = useRef<HTMLElement>(null);
+  const replaced = (stage: string) => (["preview", "cleaning", "done"].includes(stage) ? stage : "");
+  useNewView(`${screen} ${replaced(cleanup.stage)} ${replaced(developer.stage)}`);
+  useKeptFocus(`${welcomed} ${scanning} ${error} ${cleanup.stage} ${developer.stage} ${developer.running}`);
 
   useEffect(() => {
     void api.info().then((i) => {
       setInfo(i);
       document.title = i.name;
     });
+    void api.preferences().then((p) => setWelcomed(p.welcomed), () => setWelcomed(true));
     const offProgress = api.onScanProgress(setProgress);
     const offFinished = api.onScanFinished((finished) => {
       setScanning(null);
@@ -67,6 +75,8 @@ export default function App() {
     main.current?.focus();
   };
 
+  if (welcomed === null) return null;
+  if (!welcomed) return <Welcome name={info?.name ?? ""} onDone={() => { setWelcomed(true); void api.welcome().catch(() => {}); }} />;
   return (
     <div className="grid h-full grid-cols-[208px_minmax(0,1fr)]">
       <nav aria-label="Main" className="flex flex-col gap-1 border-r border-line bg-surface p-3">
@@ -76,6 +86,7 @@ export default function App() {
         <NavItem icon={icons.folders} on={screen === "folders"} disabled={!summary} onClick={() => go("folders")}>Folders</NavItem>
         <NavItem icon={icons.clean} on={screen === "cleanup"} onClick={() => go("cleanup")}>Clean up</NavItem>
         <NavItem icon={icons.developer} on={screen === "developer"} onClick={() => go("developer")}>Developer</NavItem>
+        <NavItem icon={icons.history} on={screen === "history"} onClick={() => go("history")}>History</NavItem>
         <NavItem icon={icons.settings} on={screen === "settings"} onClick={() => go("settings")}>Settings</NavItem>
         {summary && (
           <section aria-label="Last scan" className="mt-auto flex flex-col gap-0.5 px-3 pb-2 text-xs text-quiet">
@@ -105,7 +116,7 @@ export default function App() {
             )}
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div id="content" className="min-h-0 flex-1 overflow-y-auto">
           {screen === "files" && summary ? (
             <BigFiles key={summary.scan} summary={summary} revision={revision} query={query} onQuery={setQuery} onMoved={(next) => { setSummary(next); setRevision(revision + 1); }} />
           ) : screen === "folders" && summary ? (
@@ -116,6 +127,8 @@ export default function App() {
             <CleanUp cleanup={cleanup} />
           ) : screen === "developer" ? (
             <Developer developer={developer} />
+          ) : screen === "history" ? (
+            <History />
           ) : screen === "settings" ? (
             <Settings />
           ) : (
@@ -132,7 +145,7 @@ function NavItem({ icon, on, children, ...rest }: { icon: ReactNode; on: boolean
     <button
       type="button"
       aria-current={on ? "page" : undefined}
-      className={`flex h-9 items-center gap-3 rounded-md px-3 text-left font-medium disabled:cursor-not-allowed disabled:text-quiet disabled:opacity-60 ${on ? "bg-accent-soft text-accent" : "enabled:hover:bg-raised"}`}
+      className={`flex h-9 items-center gap-3 rounded-md px-3 text-left font-medium disabled:cursor-not-allowed disabled:text-quiet disabled:opacity-60 ${on ? "bg-accent-soft text-accent shadow-[inset_3px_0_0_var(--accent)]" : "enabled:hover:bg-raised"}`}
       {...rest}
     >
       {icon}

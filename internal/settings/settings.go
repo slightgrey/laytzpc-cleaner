@@ -26,6 +26,7 @@ type Settings struct {
 	Version  int      `json:"version"`
 	Excludes []string `json:"excludes"` // files and folders that must never be deleted
 	Projects []string `json:"projects"` // folders where node_modules and backups are looked for
+	Welcomed bool     `json:"welcomed"` // the first-run screen was read
 }
 
 func (s Settings) clone() Settings {
@@ -90,7 +91,7 @@ func (s *Store) Change(fn func(*Settings)) (Settings, error) {
 func (s *Store) Reset() (Settings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := Settings{Version: version}
+	v := Settings{Version: version, Welcomed: true} // damaged settings mean that the app was used before
 	return v, s.save(v)
 }
 

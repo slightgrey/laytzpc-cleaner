@@ -5,10 +5,12 @@ import { RecycleDialog } from "../components/RecycleDialog";
 import { Button, Dialog, Heading, Label, Notice } from "../components/ui";
 import { formatCount, formatDate, formatSize } from "../lib/format";
 import type { DeveloperState } from "../lib/useDeveloper";
+import { useKeptFocus } from "../lib/view";
 
 export function Developer({ developer }: { developer: DeveloperState }) {
   const { stage, error, setError, open } = developer;
   useEffect(open, []);
+  useKeptFocus(`${developer.folders?.length} ${developer.plan === null} ${error}`);
   return (
     <div className="flex min-h-full flex-col gap-6 px-8 pt-8 pb-6">
       {error && <Notice tone="danger" action={<Button onClick={() => setError("")}>Close</Button>}>{error}</Notice>}

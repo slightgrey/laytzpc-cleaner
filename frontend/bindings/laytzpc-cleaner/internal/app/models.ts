@@ -150,6 +150,18 @@ export interface Found {
 }
 
 /**
+ * History is every cleanup that is still in the log, newest first.
+ */
+export interface History {
+    "cleanups": PastCleanup[] | null;
+
+    /**
+     * lines that couldn't be read
+     */
+    "unread": number;
+}
+
+/**
  * Info names the app.
  */
 export interface Info {
@@ -185,6 +197,45 @@ export interface ModuleRow {
 }
 
 /**
+ * PastCleanup is one earlier cleanup.
+ */
+export interface PastCleanup {
+    "id": string;
+
+    /**
+     * milliseconds since 1970
+     */
+    "start": number;
+
+    /**
+     * finished, cancelled, running or interrupted
+     */
+    "state": string;
+    "parts": PastPart[] | null;
+}
+
+/**
+ * PastPart is one category of an earlier cleanup.
+ */
+export interface PastPart {
+    "name": string;
+    "removed": number;
+    "freed": number;
+
+    /**
+     * to the Recycle Bin
+     */
+    "moved": number;
+    "movedSize": number;
+    "skipped": number;
+
+    /**
+     * an outside tool did it, so there is no file count
+     */
+    "tool": boolean;
+}
+
+/**
  * PathPage is one page of paths.
  */
 export interface PathPage {
@@ -211,6 +262,11 @@ export interface Preferences {
      * the file can't be read and must be reset
      */
     "damaged": boolean;
+
+    /**
+     * the first-run screen was read
+     */
+    "welcomed": boolean;
 }
 
 /**

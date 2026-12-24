@@ -26,6 +26,10 @@ export function formatDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+export function formatDateTime(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 export function formatDuration(seconds: number): string {
   if (seconds < 1) return "under a second";
   if (seconds < 60) return formatCount(Math.round(seconds), "second");

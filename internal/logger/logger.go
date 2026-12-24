@@ -38,6 +38,8 @@ type Entry struct {
 	Category string    `json:"category,omitempty"`
 	Path     string    `json:"path,omitempty"`
 	Size     int64     `json:"size"`
+	Items    int64     `json:"items"` // files that this line stands for; 0 for a folder
+	Freed    int64     `json:"freed"` // can be less than the size, such as for a file with two names
 	Result   Result    `json:"result"`
 	Reason   string    `json:"reason,omitempty"`
 }
@@ -65,7 +67,22 @@ func (l *Log) open(day time.Time) (*os.File, error) {
 	if err := os.MkdirAll(l.folder, 0o755); err != nil {
 		return nil, err
 	}
-	return os.OpenFile(filepath.Join(l.folder, safety.LogName(day)), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(l.folder, safety.LogName(day)), os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	// If a crash cut off the last line, the next one must not join it.
+	last := []byte{'\n'}
+	if info, err := f.Stat(); err == nil && info.Size() > 0 {
+		_, _ = f.ReadAt(last, info.Size()-1)
+	}
+	if last[0] != '\n' {
+		if _, err := f.Write([]byte{'\n'}); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+	return f, nil
 }
 
 // Session is one cleanup. Its lines share a session name.

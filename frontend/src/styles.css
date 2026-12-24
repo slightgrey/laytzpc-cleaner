@@ -19,11 +19,11 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --page: #f1f4f2;
   --surface: #ffffff;
   --raised: #f7f9f8;
-  --line: #d6dedA;
+  --line: #d6deda;
   --ink: #15201b;
   --quiet: #56635d;
   --accent: #0a6b57;
@@ -33,6 +33,26 @@
   --warn-soft: #fbeedb;
   --danger: #a32d1c;
   --danger-soft: #fbe6e2;
+}
+
+/* Windows tells the page when its theme changes, so this needs no restart.
+   src/lib/contrast.test.ts checks every pair of colors in both themes. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101714;
+    --surface: #18211d;
+    --raised: #212c27;
+    --line: #35433c;
+    --ink: #e6ede9;
+    --quiet: #a5b3ac;
+    --accent: #5fcaae;
+    --accent-ink: #06231b;
+    --accent-soft: #1b3a31;
+    --warn: #f0b768;
+    --warn-soft: #3a2a12;
+    --danger: #f59a8b;
+    --danger-soft: #44211b;
+  }
 }
 
 html,
@@ -54,9 +74,19 @@ body {
   cursor: text;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Windows contrast themes remove background colors, so show edges instead. */
+@media (forced-colors: active) {
+  [aria-current="page"],
+  button {
+    border: 1px solid;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

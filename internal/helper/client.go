@@ -136,8 +136,8 @@ func (c *Client) Clean(ctx context.Context, snapshot string, categories, exclude
 	}
 	record := func(e logger.Entry) error {
 		if r := soFar[e.Category]; r != nil && e.Result == logger.Deleted {
-			r.Removed++
-			r.Freed += e.Size
+			r.Removed += e.Items
+			r.Freed += e.Freed
 		}
 		if e.Result == logger.Skipped && e.Reason != safety.SkipNotEmpty {
 			out.Skipped[e.Category] = append(out.Skipped[e.Category], cleaner.Skipped{Path: e.Path, Reason: e.Reason})

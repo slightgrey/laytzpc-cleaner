@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { api, type Preferences } from "../api";
 import { Button, Dialog, Heading, Notice } from "../components/ui";
 import { errorText } from "../lib/format";
+import { useKeptFocus } from "../lib/view";
 
 export function Settings() {
   const [value, setValue] = useState<Preferences | null>(null);
   const [error, setError] = useState("");
   const [resetting, setResetting] = useState(false);
+  useKeptFocus(`${value?.excludes.length} ${value?.damaged} ${error}`);
   const update = async (change: Promise<Preferences>) => {
     try {
       setError("");

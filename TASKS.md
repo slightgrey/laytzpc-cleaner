@@ -209,20 +209,22 @@ Everything is "Review first" and off by default.
 
 ## Phase 4: Polish
 
-- [ ] **4.1 First-run screen:** what the app does and does not delete.
+- [x] **4.1 First-run screen:** what the app does and does not delete.
   - Check: it appears once.
-- [ ] **4.2 History screen** built from the log.
+- [x] **4.2 History screen** built from the log.
   - Check: it matches the log, including skipped files and reasons.
-- [ ] **4.3 Light and dark mode,** following Windows.
+- [x] **4.3 Light and dark mode,** following Windows.
   - Check: it changes without a restart, and text contrast meets WCAG AA in both.
-- [ ] **4.4 Keyboard navigation and focus states** on every screen, including the table and folder tree.
+  - Status: tested with a simulated theme change. Switch Windows itself once to confirm.
+- [x] **4.4 Keyboard navigation and focus states** on every screen, including the table and folder tree.
   - Check: scan, preview and clean can be done with the keyboard only.
-- [ ] **4.5 Size labels** that never rely on color alone.
-- [ ] **4.6 Wording review** against §7: plain language, only two labels, no scare tactics, and errors that say what to do next.
+- [x] **4.5 Size labels** that never rely on color alone.
+- [x] **4.6 Wording review** against §7: plain language, only two labels, no scare tactics, and errors that say what to do next.
 
 ### Phase 4 gate
 - [ ] **4.7 Ask a non-technical person to scan, preview and clean without help,** in a virtual machine or on test data. Fix what confuses them.
 - [ ] **4.8 Go through every Phase 4 "Done when" item,** show the results and **stop for approval**.
+  - Status: results so far are in `docs/phase-4-results.md`. Tick this after 4.7 and your review.
 - [ ] **4.9 Use it personally for one month.** Record any unwanted deletion or wrong size (§10).
 
 ---

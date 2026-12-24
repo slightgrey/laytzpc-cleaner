@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { errorText, formatCount, formatDuration, formatSize, lengthDiffers } from "./format";
 import { PagedList } from "./pages";
-import { flatten } from "./tree";
+import type { FolderRow } from "../api";
+import { flatten, parentOf, type Loaded } from "./tree";
 
 const MB = 1024 * 1024;
 
@@ -103,5 +104,14 @@ describe("folder tree", () => {
     expect(lines.map((l) => (l.kind === "folder" ? `${l.depth}:${l.folder.id}/${l.parentSize}` : `more ${l.left}`))).toEqual([
       "0:0/60", "1:1/60", "2:3/50", "1:2/60", "more 3",
     ]);
+  });
+});
+
+describe("parentOf", () => {
+  it("finds the folder that a line is in", () => {
+    const folder = (id: number): FolderRow => ({ id, name: String(id), sizeOnDisk: 1, files: 1, subfolders: 1 });
+    const loaded: Loaded = new Map([[0, { rows: [folder(1), folder(2)], total: 3 }], [1, { rows: [folder(3)], total: 1 }]]);
+    const lines = flatten(folder(0), loaded, new Set([0, 1])); // 0, 1, 3, 2, "more"
+    expect(lines.map((_, i) => parentOf(lines, i))).toEqual([0, 0, 1, 0, 0]);
   });
 });

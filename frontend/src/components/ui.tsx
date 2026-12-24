@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Look = "primary" | "plain" | "danger";
 
@@ -8,7 +8,7 @@ const looks: Record<Look, string> = {
   danger: "bg-danger text-accent-ink hover:brightness-110",
 };
 
-export function Button({ look = "plain", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: Look }) {
+export function Button({ look = "plain", className = "", ...rest }: ComponentProps<"button"> & { look?: Look }) {
   return (
     <button
       type="button"
@@ -96,18 +96,22 @@ export function Label({ safe }: { safe: boolean }) {
 /** A question that must be answered first. Escape means Cancel. */
 export function Dialog({ title, children, actions, onCancel }: { title: string; children: ReactNode; actions: ReactNode; onCancel: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
-  useEffect(() => {
+  // A layout effect closes the dialog while it is still on the page. Only then
+  // does the keyboard focus go back to the button that opened it.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    cancel.current?.focus();
     return () => dialog?.close();
   }, []);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onCancel(); }} className="m-auto w-[34rem] max-w-[90vw] rounded-xl border border-line bg-surface p-6 text-ink shadow-xl backdrop:bg-black/40">
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onCancel(); }} className="m-auto w-[34rem] max-w-[90vw] rounded-xl border border-line bg-surface p-6 text-ink shadow-xl backdrop:bg-black/50">
       <h2 id={id} className="font-display text-lg font-semibold">{title}</h2>
       <div className="mt-3 flex flex-col gap-3">{children}</div>
       <div className="mt-6 flex justify-end gap-2">
-        <Button autoFocus onClick={onCancel}>Cancel</Button>
+        <Button ref={cancel} onClick={onCancel}>Cancel</Button>
         {actions}
       </div>
     </dialog>

@@ -30,7 +30,7 @@ export function PathList({ id, label, load }: { id: string; label: string; load:
             <li key={v.key} aria-setsize={count} aria-posinset={v.index + 1} className="absolute inset-x-0 top-0 flex flex-col justify-center border-b border-line/60 px-3" style={{ height, transform: `translateY(${v.start}px)` }}>
               <span className="flex items-baseline justify-between gap-4">
                 {row ? <Path path={row.path} /> : <span className="text-quiet">Loading…</span>}
-                {row && !row.reason && <span className="shrink-0 text-xs tabular-nums text-quiet">{formatSize(row.size)}</span>}
+                {row && !row.reason && <span className="shrink-0 text-xs tabular-nums text-quiet">{row.path.endsWith("\\") ? "Folder" : formatSize(row.size)}</span>}
               </span>
               {row?.reason && <span className="truncate text-xs text-quiet" title={row.reason}>{row.reason}</span>}
             </li>

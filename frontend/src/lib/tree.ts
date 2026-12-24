@@ -20,3 +20,10 @@ export function flatten(root: FolderRow, loaded: Loaded, open: ReadonlySet<numbe
   add(root, 0, root.sizeOnDisk);
   return lines;
 }
+
+/** The line of the folder that a line is in, or the line itself at the top. */
+export function parentOf(lines: Line[], index: number): number {
+  const depth = lines[index]?.depth ?? 0;
+  for (let i = index - 1; i >= 0; i--) if (lines[i]!.depth < depth) return i;
+  return index;
+}

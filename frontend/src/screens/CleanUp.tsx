@@ -5,10 +5,12 @@ import { Button, Dialog, Heading, Label, Notice } from "../components/ui";
 import { recycleBin, type Finding } from "../lib/cleanup";
 import { formatCount, formatSize } from "../lib/format";
 import type { Cleanup } from "../lib/useCleanup";
+import { useNewView } from "../lib/view";
 
 export function CleanUp({ cleanup }: { cleanup: Cleanup }) {
   const { stage, error, setError, check } = cleanup;
   const [previewing, setPreviewing] = useState(false);
+  useNewView(String(previewing));
   useEffect(() => {
     if (stage === "start" && !error) void check();
   }, []);
@@ -41,7 +43,7 @@ function Cards({ cleanup, onPreview }: { cleanup: Cleanup; onPreview: () => void
   return (
     <>
       <Heading title="Clean up" aside={<Button onClick={check} disabled={stage === "checking"}>Check again</Button>}>
-        Choose what to clean. You'll see every file before anything is deleted.
+        Choose what to clean. You'll see what is in it before anything is deleted.
       </Heading>
       {stage === "checking" && <Working {...cleanup} title="Checking what can be cleaned" done="found" />}
       <CategoryList cleanup={cleanup} categories={categories.filter((c) => !c.admin)} />

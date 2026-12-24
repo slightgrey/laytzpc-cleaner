@@ -170,7 +170,7 @@ func TestTemporaryFiles(t *testing.T) {
 	gone(t, a, b, mixedOld, filepath.Join(p.temp, "sub"))
 	kept(t, recent, unpacked, mixedNew, readOnly, outside, p.temp)
 	log := p.log(t)
-	for _, text := range []string{`"result":"started"`, `a.tmp","size":12288,"result":"deleted"`, `b.tmp`, `"result":"finished"`} {
+	for _, text := range []string{`"result":"started"`, `a.tmp","size":12288,"items":1,"freed":12288,"result":"deleted"`, `b.tmp`, `"result":"finished"`} {
 		if !strings.Contains(log, text) {
 			t.Errorf("the log should contain %s:\n%s", text, log)
 		}

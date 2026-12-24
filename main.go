@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"laytzpc-cleaner/internal/app"
 	"laytzpc-cleaner/internal/appinfo"
+	"laytzpc-cleaner/internal/winapi"
 )
 
 //go:embed all:frontend/dist
@@ -31,6 +33,7 @@ func main() {
 			application.NewService(clean),
 			application.NewService(recycle),
 			application.NewService(app.NewDeveloperService(core, clean, recycle)),
+			application.NewService(app.NewHistoryService(core)),
 			application.NewService(app.NewSettingsService(core)),
 		},
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
@@ -57,10 +60,23 @@ func main() {
 		MinWidth:  860,
 		MinHeight: 560,
 		URL:       "/",
+		// Shown until the page is there, and at the edges while resizing.
+		BackgroundColour: background(winapi.DarkApps()),
+	})
+	a.Event.OnApplicationEvent(events.Common.ThemeChanged, func(*application.ApplicationEvent) {
+		window.SetBackgroundColour(background(winapi.DarkApps()))
 	})
 	if err := a.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// background is --page in frontend/src/styles.css.
+func background(dark bool) application.RGBA {
+	if dark {
+		return application.NewRGB(0x10, 0x17, 0x14)
+	}
+	return application.NewRGB(0xf1, 0xf4, 0xf2)
 }
 
 // dataFolder is where the app keeps its settings, logs and browser files.

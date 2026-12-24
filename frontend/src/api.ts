@@ -1,6 +1,6 @@
 // The only file that calls Go. It also turns Go's empty (null) lists into [].
 import { Events } from "@wailsio/runtime";
-import { CleanService, DeveloperService, RecycleService, ScanService, SettingsService } from "../bindings/laytzpc-cleaner/internal/app";
+import { CleanService, DeveloperService, HistoryService, RecycleService, ScanService, SettingsService } from "../bindings/laytzpc-cleaner/internal/app";
 import type * as models from "../bindings/laytzpc-cleaner/internal/app/models";
 import type { Page } from "./lib/pages";
 
@@ -12,6 +12,8 @@ export type Preview = { number: number; found: Found[] };
 export type CleanResults = Lists<models.Results, "reports">;
 export type RecyclePlan = Lists<models.RecyclePlan, "files">;
 export type RecycleResults = Lists<models.RecycleResults, "skipped">;
+export type PastCleanup = Lists<models.PastCleanup, "parts">;
+export type History = { cleanups: PastCleanup[]; unread: number };
 export type Finds = Lists<models.Finds, "modules" | "backups">;
 export type ToolList = Lists<models.ToolList, "tools" | "docker">;
 export type Preferences = Lists<models.Preferences, "excludes">;
@@ -88,6 +90,13 @@ export const api = {
     return { tools: t.tools ?? [], docker: t.docker ?? [] };
   },
   runTool: async (id: string) => result(await DeveloperService.RunTool(id)),
+  history: async (): Promise<History> => {
+    const h = result(await HistoryService.Load());
+    return { unread: h.unread, cleanups: (h.cleanups ?? []).map((c) => ({ ...c, parts: c.parts ?? [] })) };
+  },
+  historyLines: async (cleanup: string, skipped: boolean, offset: number, limit: number) =>
+    page(await HistoryService.Lines(cleanup, skipped, offset, limit)),
+  welcome: async () => preferences(await SettingsService.Welcome()),
   preferences: async () => preferences(await SettingsService.Load()),
   exclude: async (folder: boolean) => preferences(await SettingsService.Exclude(folder)),
   include: async (path: string) => preferences(await SettingsService.Include(path)),
